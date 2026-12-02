@@ -7,6 +7,13 @@ export default {
   theme: {
     extend: {
       colors: {
+        obsidian: '#0B0F0E',
+        forestslate: '#111715',
+        copper: {
+          400: '#FB923C',
+          500: '#F97316',
+          600: '#EA580C',
+        },
         emerald: {
           50: '#ecfdf5',
           100: '#d1fae5',
@@ -20,27 +27,20 @@ export default {
           900: '#064e3b',
           950: '#022c22',
         },
-        sage: {
-          50: '#f4f7f4',
-          100: '#e5ebe5',
-          200: '#cbd7cb',
-          300: '#a7bca7',
-          400: '#7e9c7e',
-          500: '#5e7d5e',
-          600: '#486248',
-          700: '#3a4e3a',
-          800: '#303f30',
-          900: '#293529',
-        }
       },
       fontFamily: {
-        sans: ['Inter', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
+        sans: ['Plus Jakarta Sans', 'Inter', 'system-ui', 'sans-serif'],
+      },
+      borderColor: {
+        'white/12': 'rgba(255, 255, 255, 0.12)',
       },
       boxShadow: {
-        'soft': '0 4px 20px -2px rgba(0, 0, 0, 0.05)',
-        'glass': '0 8px 32px 0 rgba(31, 38, 135, 0.07)',
+        'soft': '0 4px 24px -4px rgba(0, 0, 0, 0.45)',
+        'glass': '0 12px 40px -8px rgba(0, 0, 0, 0.65)',
+        'emerald-glow': '0 0 28px -4px rgba(16, 185, 129, 0.25)',
+        'copper-glow': '0 0 28px -4px rgba(249, 115, 22, 0.25)',
       }
     },
   },
   plugins: [],
-}
+};

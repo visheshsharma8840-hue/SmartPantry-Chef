@@ -12,7 +12,8 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from database import Base, get_db
 import models
-from main import app
+from main import app, reset_rate_limiter
+from auth import hash_password, create_access_token
 from engine import calculate_biometrics
 
 # Isolated in-memory database for testing
@@ -25,6 +26,7 @@ TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=test_
 
 @pytest.fixture(autouse=True)
 def isolated_db():
+    reset_rate_limiter()
     Base.metadata.create_all(bind=test_engine)
     def override_get_db():
         db = TestingSessionLocal()
@@ -36,6 +38,23 @@ def isolated_db():
     yield
     Base.metadata.drop_all(bind=test_engine)
     app.dependency_overrides.pop(get_db, None)
+
+@pytest.fixture
+def auth_headers():
+    db = TestingSessionLocal()
+    try:
+        user = models.User(
+            name="Checkin User",
+            email="checkin@example.com",
+            password_hash=hash_password("TestPass123"),
+            is_verified=1,
+        )
+        db.add(user)
+        db.commit()
+        db.refresh(user)
+        return {"Authorization": f"Bearer {create_access_token(user.id)}"}
+    finally:
+        db.close()
 
 client = TestClient(app)
 
@@ -167,7 +186,7 @@ def test_weight_projection_recomp_flat_twelve_weeks_no_zero_division():
 # 2. CHECK-IN ROUND-TRIP & FIDELITY TESTS
 # ==============================================================================
 
-def test_checkin_lifecycle_and_exact_fidelity():
+def test_checkin_lifecycle_and_exact_fidelity(auth_headers):
     """
     Check-In Lifecycle:
     - Fresh user starts with [] (0 check-ins, zero seeded/random rows).
@@ -175,20 +194,21 @@ def test_checkin_lifecycle_and_exact_fidelity():
     - Submit second check-in weight_kg = 73.2 -> assert both entries persist in exact order.
     - Delete first check-in -> assert only 73.2 remains.
     """
-    user_id = 1
-
     # 1. Fresh user starts with empty list
-    r_init = client.get(f"/api/checkin?user_id={user_id}")
+    r_init = client.get("/api/checkin", headers=auth_headers)
     assert r_init.status_code == 200
     assert r_init.json() == []
 
     # 2. Submit check-in 73.7 kg
-    r_post1 = client.post("/api/checkin", json={
-        "weight_kg": 73.7,
-        "notes": "Morning fast, week 1",
-        "date": "2026-11-15",
-        "user_id": user_id
-    })
+    r_post1 = client.post(
+        "/api/checkin",
+        json={
+            "weight_kg": 73.7,
+            "notes": "Morning fast, week 1",
+            "date": "2026-11-15",
+        },
+        headers=auth_headers,
+    )
     assert r_post1.status_code == 200
     res1 = r_post1.json()
     assert res1["logged"]["weight_kg"] == 73.7
@@ -196,7 +216,7 @@ def test_checkin_lifecycle_and_exact_fidelity():
     id1 = res1["logged"]["id"]
 
     # Verify GET returns exact 73.7
-    r_get1 = client.get(f"/api/checkin?user_id={user_id}")
+    r_get1 = client.get("/api/checkin", headers=auth_headers)
     assert r_get1.status_code == 200
     data1 = r_get1.json()
     assert len(data1) == 1
@@ -204,19 +224,22 @@ def test_checkin_lifecycle_and_exact_fidelity():
     assert data1[0]["id"] == id1
 
     # 3. Submit second check-in 73.2 kg
-    r_post2 = client.post("/api/checkin", json={
-        "weight_kg": 73.2,
-        "notes": "Morning fast, week 2",
-        "date": "2026-11-22",
-        "user_id": user_id
-    })
+    r_post2 = client.post(
+        "/api/checkin",
+        json={
+            "weight_kg": 73.2,
+            "notes": "Morning fast, week 2",
+            "date": "2026-11-22",
+        },
+        headers=auth_headers,
+    )
     assert r_post2.status_code == 200
     res2 = r_post2.json()
     assert res2["logged"]["weight_kg"] == 73.2
     id2 = res2["logged"]["id"]
 
     # Verify both entries persist in chronological order
-    r_get2 = client.get(f"/api/checkin?user_id={user_id}&sort=asc")
+    r_get2 = client.get("/api/checkin?sort=asc", headers=auth_headers)
     assert r_get2.status_code == 200
     data2 = r_get2.json()
     assert len(data2) == 2
@@ -226,12 +249,12 @@ def test_checkin_lifecycle_and_exact_fidelity():
     assert data2[1]["weight_kg"] == 73.2
 
     # 4. Delete first check-in
-    r_del = client.delete(f"/api/checkin/{id1}?user_id={user_id}")
+    r_del = client.delete(f"/api/checkin/{id1}", headers=auth_headers)
     assert r_del.status_code == 200
     assert r_del.json()["status"] == "deleted"
 
     # Verify only second check-in remains
-    r_get3 = client.get(f"/api/checkin?user_id={user_id}")
+    r_get3 = client.get("/api/checkin", headers=auth_headers)
     assert r_get3.status_code == 200
     data3 = r_get3.json()
     assert len(data3) == 1
@@ -239,16 +262,14 @@ def test_checkin_lifecycle_and_exact_fidelity():
     assert data3[0]["weight_kg"] == 73.2
 
 
-def test_calorie_stall_adjustment_trigger():
+def test_calorie_stall_adjustment_trigger(auth_headers):
     """
     Stall adjustment triggers only on real consecutive check-ins showing no progress.
     """
-    user_id = 99
-    # Profile cut
     # Check-in 1: 75.0
-    client.post("/api/checkin", json={"weight_kg": 75.0, "user_id": user_id})
+    client.post("/api/checkin", json={"weight_kg": 75.0}, headers=auth_headers)
     # Check-in 2: 75.05 (plateaued / did not drop)
-    r2 = client.post("/api/checkin", json={"weight_kg": 75.05, "user_id": user_id})
+    r2 = client.post("/api/checkin", json={"weight_kg": 75.05}, headers=auth_headers)
     res2 = r2.json()
     assert res2["adjustment"] is not None
     assert res2["adjustment"]["stalled"] is True

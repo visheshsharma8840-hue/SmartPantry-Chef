@@ -12,7 +12,8 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from database import Base, get_db
 import models
-from main import app
+from main import app, reset_rate_limiter
+from auth import hash_password, create_access_token
 from engine import (
     normalize_diet_type,
     is_food_compliant_with_diet,
@@ -38,6 +39,7 @@ TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=test_
 
 @pytest.fixture(autouse=True)
 def isolated_db():
+    reset_rate_limiter()
     Base.metadata.create_all(bind=test_engine)
     def override_get_db():
         db = TestingSessionLocal()
@@ -49,6 +51,23 @@ def isolated_db():
     yield
     Base.metadata.drop_all(bind=test_engine)
     app.dependency_overrides.pop(get_db, None)
+
+@pytest.fixture
+def auth_headers():
+    db = TestingSessionLocal()
+    try:
+        user = models.User(
+            name="Diet Test User",
+            email="diet@example.com",
+            password_hash=hash_password("TestPass123"),
+            is_verified=1,
+        )
+        db.add(user)
+        db.commit()
+        db.refresh(user)
+        return {"Authorization": f"Bearer {create_access_token(user.id)}"}
+    finally:
+        db.close()
 
 client = TestClient(app)
 
@@ -186,7 +205,7 @@ def test_pure_veg_minimum_gap_and_variety():
         assert not ing_ids.intersection(EGG_FOOD_IDS)
 
 
-def test_api_plan_generation_diet_isolation():
+def test_api_plan_generation_diet_isolation(auth_headers):
     """Full API integration test ensuring zero non-veg and zero egg leakage via /api/plan/generate."""
     # 1. Pure Veg Request with tainted pantry (user mistakenly has eggs & chicken in pantry)
     payload_veg = {
@@ -216,7 +235,7 @@ def test_api_plan_generation_diet_isolation():
         "extra_budget_inr": 200.0
     }
 
-    res_veg = client.post("/api/plan/generate", json=payload_veg)
+    res_veg = client.post("/api/plan/generate", json=payload_veg, headers=auth_headers)
     assert res_veg.status_code == 200
     data_veg = res_veg.json()
 
@@ -245,7 +264,7 @@ def test_api_plan_generation_diet_isolation():
     payload_egg["profile"] = dict(payload_veg["profile"])
     payload_egg["profile"]["diet_type"] = "eggetarian"
 
-    res_egg = client.post("/api/plan/generate", json=payload_egg)
+    res_egg = client.post("/api/plan/generate", json=payload_egg, headers=auth_headers)
     assert res_egg.status_code == 200
     data_egg = res_egg.json()
 

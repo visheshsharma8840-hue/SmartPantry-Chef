@@ -13,7 +13,8 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from database import Base, get_db
 import models
-from main import app
+from main import app, reset_rate_limiter
+from auth import hash_password, create_access_token
 from engine import get_dish_recipe_urls, DISHES_LIST
 
 # Isolated in-memory database for testing
@@ -26,6 +27,7 @@ TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=test_
 
 @pytest.fixture(autouse=True)
 def isolated_db():
+    reset_rate_limiter()
     Base.metadata.create_all(bind=test_engine)
     def override_get_db():
         db = TestingSessionLocal()
@@ -37,6 +39,23 @@ def isolated_db():
     yield
     Base.metadata.drop_all(bind=test_engine)
     app.dependency_overrides.pop(get_db, None)
+
+@pytest.fixture
+def auth_headers():
+    db = TestingSessionLocal()
+    try:
+        user = models.User(
+            name="Recipe User",
+            email="recipe@example.com",
+            password_hash=hash_password("TestPass123"),
+            is_verified=1,
+        )
+        db.add(user)
+        db.commit()
+        db.refresh(user)
+        return {"Authorization": f"Bearer {create_access_token(user.id)}"}
+    finally:
+        db.close()
 
 client = TestClient(app)
 
@@ -126,7 +145,7 @@ def test_backend_deterministic_fallback_helper():
 # 3. API PASS-THROUGH TESTS (PLAN GENERATE, SWAP, BUDGET UPGRADE)
 # ==============================================================================
 
-def test_plan_generate_api_passthrough_recipe_links():
+def test_plan_generate_api_passthrough_recipe_links(auth_headers):
     """
     Tests POST /api/plan/generate.
     Asserts every meal slot in the 7-day plan, and every swappable alternative,
@@ -163,7 +182,7 @@ def test_plan_generate_api_passthrough_recipe_links():
         "extra_budget_inr": 0.0
     }
 
-    res = client.post("/api/plan/generate", json=payload)
+    res = client.post("/api/plan/generate", json=payload, headers=auth_headers)
     assert res.status_code == 200
     data = res.json()
 
@@ -189,7 +208,7 @@ def test_plan_generate_api_passthrough_recipe_links():
                 assert " " not in alt["web_recipe_url"]
 
 
-def test_plan_swap_api_passthrough_recipe_links():
+def test_plan_swap_api_passthrough_recipe_links(auth_headers):
     """
     Tests POST /api/plan/swap-dish.
     Asserts that the swapped meal and all unchanged meals maintain valid recipe URLs.
@@ -228,7 +247,7 @@ def test_plan_swap_api_passthrough_recipe_links():
         },
         "extra_budget_inr": 0.0
     }
-    gen_res = client.post("/api/plan/generate", json=payload)
+    gen_res = client.post("/api/plan/generate", json=payload, headers=auth_headers)
     assert gen_res.status_code == 200
     day1_meals = gen_res.json()["meal_plan"][0]["meals"]
 
@@ -245,7 +264,7 @@ def test_plan_swap_api_passthrough_recipe_links():
         "target_calories": 2000,
         "target_protein": 140.0
     }
-    swap_res = client.post("/api/plan/swap-dish", json=swap_payload)
+    swap_res = client.post("/api/plan/swap-dish", json=swap_payload, headers=auth_headers)
     assert swap_res.status_code == 200
     swapped_data = swap_res.json()
 
@@ -261,7 +280,7 @@ def test_plan_swap_api_passthrough_recipe_links():
             assert "search_query=" in m["video_recipe_url"]
 
 
-def test_budget_upgrade_api_passthrough_recipe_links():
+def test_budget_upgrade_api_passthrough_recipe_links(auth_headers):
     """
     Tests POST /api/plan/upgrade-budget.
     Asserts unlocked_dishes and meal_plan dishes all include valid recipe URLs.
@@ -293,7 +312,7 @@ def test_budget_upgrade_api_passthrough_recipe_links():
         "extra_budget_inr": 600.0
     }
 
-    res = client.post("/api/plan/upgrade-budget", json=upgrade_payload)
+    res = client.post("/api/plan/upgrade-budget", json=upgrade_payload, headers=auth_headers)
     assert res.status_code == 200
     data = res.json()
 

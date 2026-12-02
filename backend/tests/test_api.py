@@ -11,7 +11,9 @@ from sqlalchemy.pool import StaticPool
 # Ensure backend directory is in path
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from main import app
+from main import app, reset_rate_limiter
+from auth import hash_password, create_access_token
+import models
 
 # Isolated In-Memory SQLite Engine for API Tests
 test_engine = create_engine(
@@ -23,6 +25,7 @@ TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=test_
 
 @pytest.fixture(autouse=True)
 def isolated_test_db():
+    reset_rate_limiter()
     Base.metadata.create_all(bind=test_engine)
     def override_get_db():
         db = TestingSessionLocal()
@@ -34,6 +37,24 @@ def isolated_test_db():
     yield
     Base.metadata.drop_all(bind=test_engine)
     app.dependency_overrides.pop(get_db, None)
+
+@pytest.fixture
+def auth_headers():
+    db = TestingSessionLocal()
+    try:
+        user = models.User(
+            name="API Test User",
+            email="apitest@example.com",
+            password_hash=hash_password("TestPass123"),
+            is_verified=1,
+        )
+        db.add(user)
+        db.commit()
+        db.refresh(user)
+        token = create_access_token(user.id)
+        return {"Authorization": f"Bearer {token}"}
+    finally:
+        db.close()
 
 client = TestClient(app)
 
@@ -62,7 +83,7 @@ def test_static_catalog_endpoints():
         assert ex["environment"] == "without_gym"
         assert ex["tutorial_url"].startswith("https://www.youtube.com/")
 
-def test_body_comp_ml_endpoint():
+def test_body_comp_ml_endpoint(auth_headers):
     payload = {
         "age": 24,
         "sex": "male",
@@ -72,7 +93,7 @@ def test_body_comp_ml_endpoint():
         "hip_cm": 90.0,
         "arm_cm": 35.0
     }
-    r = client.post("/api/predict/body-comp", json=payload)
+    r = client.post("/api/predict/body-comp", json=payload, headers=auth_headers)
     assert r.status_code == 200
     data = r.json()
     assert "body_fat_pct" in data
@@ -81,19 +102,19 @@ def test_body_comp_ml_endpoint():
     assert "confidence_band_mae" in data
     assert data["body_fat_pct"] > 5.0
 
-def test_pantry_preset_and_persistence():
-    r_preset = client.post("/api/pantry/preset-student")
+def test_pantry_preset_and_persistence(auth_headers):
+    r_preset = client.post("/api/pantry/preset-student", headers=auth_headers)
     assert r_preset.status_code == 200
     assert r_preset.json()["status"] == "success"
 
-    r_get = client.get("/api/pantry")
+    r_get = client.get("/api/pantry", headers=auth_headers)
     assert r_get.status_code == 200
     pantry = r_get.json()["pantry"]
     assert "rice_white" in pantry
     assert "moong_dal" in pantry
     assert pantry["rice_white"] == 1000.0
 
-def test_plan_generate_and_budget_upgrade():
+def test_plan_generate_and_budget_upgrade(auth_headers):
     plan_payload = {
         "profile": {
             "age": 23,
@@ -118,7 +139,7 @@ def test_plan_generate_and_budget_upgrade():
         },
         "extra_budget_inr": 0.0
     }
-    r_plan = client.post("/api/plan/generate", json=plan_payload)
+    r_plan = client.post("/api/plan/generate", json=plan_payload, headers=auth_headers)
     assert r_plan.status_code == 200
     data = r_plan.json()
 
@@ -140,19 +161,19 @@ def test_plan_generate_and_budget_upgrade():
         "pantry": plan_payload["pantry"],
         "extra_budget_inr": 350.0
     }
-    r_up = client.post("/api/plan/upgrade-budget", json=upgrade_payload)
+    r_up = client.post("/api/plan/upgrade-budget", json=upgrade_payload, headers=auth_headers)
     assert r_up.status_code == 200
     up_data = r_up.json()
     assert up_data["extra_budget"]["spent_extra_inr"] <= 350.0
     assert len(up_data["meal_plan"]) == 7
 
-def test_weight_log_and_stall_detector():
+def test_weight_log_and_stall_detector(auth_headers):
     # Log 1
-    r1 = client.post("/api/weight-log", json={"weight_kg": 72.0, "notes": "Week 1"})
+    r1 = client.post("/api/weight-log", json={"weight_kg": 72.0, "notes": "Week 1"}, headers=auth_headers)
     assert r1.status_code == 200
 
     # Log 2 (stalled weight)
-    r2 = client.post("/api/weight-log", json={"weight_kg": 72.05, "notes": "Week 2"})
+    r2 = client.post("/api/weight-log", json={"weight_kg": 72.05, "notes": "Week 2"}, headers=auth_headers)
     assert r2.status_code == 200
     res2 = r2.json()
     assert res2["adjustment"] is not None

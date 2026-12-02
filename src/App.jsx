@@ -1,9 +1,12 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import Header from './components/Header';
 import OnboardingWizard from './components/OnboardingWizard';
 import DashboardView from './components/DashboardView';
 import MealPlanView from './components/MealPlanView';
 import WorkoutView from './components/WorkoutView';
+import ContextualBackdrop from './components/ContextualBackdrop';
+import AuthViews from './components/AuthViews';
+import { AuthProvider, useAuth } from './context/AuthContext';
 
 import {
   fetchFoods,
@@ -11,109 +14,146 @@ import {
   saveProfile,
   fetchPantry,
   savePantry,
+  fetchSavedPlan,
   generateFullPlan,
-  upgradeBudget
+  upgradeBudget,
 } from './services/api';
 
 import defaultFoods from './data/defaultFoods.json';
 import confetti from 'canvas-confetti';
 import { Loader2 } from 'lucide-react';
 
-export default function App() {
+const DEFAULT_PROFILE = {
+  age: 24,
+  sex: 'male',
+  height_cm: 175.0,
+  weight_kg: 72.0,
+  activity_level: 'moderate',
+  goal: 'lean_bulk',
+  target_weight_kg: 76.0,
+  diet_type: 'veg',
+  body_comp_mode: 'quick',
+  body_fat_pct: null,
+  skeletal_muscle_pct: null,
+  workout_environment: 'without_gym',
+  experience_level: 'beginner',
+  days_per_week: 4,
+  extra_budget_inr: 0.0,
+};
+
+const DEFAULT_PANTRY = {
+  rice_white: 1000.0,
+  wheat_atta: 1000.0,
+  moong_dal: 500.0,
+  onion: 500.0,
+  tomato: 500.0,
+  milk: 1000.0,
+  mustard_oil: 250.0,
+  spices_basic: 100.0,
+};
+
+function AuthenticatedWorkspace() {
+  const { user, isAuthenticated, isLoading: authLoading } = useAuth();
+
   const [activeView, setActiveView] = useState('wizard');
+  const [wizardStep, setWizardStep] = useState(1);
   const [foods, setFoods] = useState(defaultFoods);
   const [backendError, setBackendError] = useState(null);
-  const [profile, setProfile] = useState({
-    age: 24,
-    sex: 'male',
-    height_cm: 175.0,
-    weight_kg: 72.0,
-    activity_level: 'moderate',
-    goal: 'lean_bulk',
-    target_weight_kg: 76.0,
-    diet_type: 'veg',
-    body_comp_mode: 'quick',
-    body_fat_pct: null,
-    skeletal_muscle_pct: null,
-    workout_environment: 'without_gym',
-    experience_level: 'beginner',
-    days_per_week: 4,
-    extra_budget_inr: 0.0
-  });
-
-  const [pantry, setPantry] = useState({
-    rice_white: 1000.0,
-    wheat_atta: 1000.0,
-    moong_dal: 500.0,
-    onion: 500.0,
-    tomato: 500.0,
-    milk: 1000.0,
-    mustard_oil: 250.0,
-    spices_basic: 100.0
-  });
-
+  const [profile, setProfile] = useState(DEFAULT_PROFILE);
+  const [pantry, setPantry] = useState(DEFAULT_PANTRY);
   const [planData, setPlanData] = useState(null);
   const [isGenerating, setIsGenerating] = useState(false);
-  const [isInitialLoading, setIsInitialLoading] = useState(true);
+  const [isWorkspaceLoading, setIsWorkspaceLoading] = useState(false);
 
-  // Initial Data Fetch
+  // Reset all in-memory user data when user logs out or switches
   useEffect(() => {
-    async function init() {
+    if (!isAuthenticated) {
+      setProfile(DEFAULT_PROFILE);
+      setPantry(DEFAULT_PANTRY);
+      setPlanData(null);
+      setActiveView('wizard');
+      setWizardStep(1);
+      setBackendError(null);
+    }
+  }, [isAuthenticated]);
+
+  // Fetch isolated data whenever authenticated user changes
+  useEffect(() => {
+    if (!isAuthenticated || !user?.id) return;
+    let mounted = true;
+
+    async function loadUserWorkspace() {
+      setIsWorkspaceLoading(true);
+      setBackendError(null);
       try {
-        const [foodsRes, profRes, pantryRes] = await Promise.all([
+        const [foodsRes, profRes, pantryRes, savedPlanRes] = await Promise.all([
           fetchFoods(),
           fetchProfile().catch(() => null),
-          fetchPantry().catch(() => null)
+          fetchPantry().catch(() => null),
+          fetchSavedPlan().catch(() => null),
         ]);
 
-        if (foodsRes && Array.isArray(foodsRes) && foodsRes.length > 0) {
-          setFoods(foodsRes);
-        }
-        if (profRes && profRes.age) setProfile(profRes);
-        if (pantryRes && pantryRes.pantry && Object.keys(pantryRes.pantry).length > 0) {
-          setPantry(pantryRes.pantry);
-        }
+        if (!mounted) return;
+        if (Array.isArray(foodsRes) && foodsRes.length > 0) setFoods(foodsRes);
 
-        // Try generating initial plan from loaded data if backend is responsive
-        try {
+        const resolvedProfile = profRes?.age ? profRes : DEFAULT_PROFILE;
+        const resolvedPantry =
+          pantryRes?.pantry && Object.keys(pantryRes.pantry).length > 0
+            ? pantryRes.pantry
+            : DEFAULT_PANTRY;
+
+        setProfile(resolvedProfile);
+        setPantry(resolvedPantry);
+
+        if (savedPlanRes?.plan) {
+          setPlanData(savedPlanRes.plan);
+          if (user.has_profile) {
+            setActiveView('dashboard');
+          }
+        } else if (user.has_profile) {
           const initialPlan = await generateFullPlan({
-            profile: profRes?.age ? profRes : profile,
-            pantry: pantryRes?.pantry && Object.keys(pantryRes.pantry).length > 0 ? pantryRes.pantry : pantry,
-            extra_budget_inr: profRes?.extra_budget_inr || 0.0
+            profile: resolvedProfile,
+            pantry: resolvedPantry,
+            extra_budget_inr: resolvedProfile.extra_budget_inr || 0.0,
           });
-          setPlanData(initialPlan);
-        } catch (planErr) {
-          console.warn('Initial background plan generation deferred:', planErr);
+          if (mounted) {
+            setPlanData(initialPlan);
+            setActiveView('dashboard');
+          }
+        } else {
+          setActiveView('wizard');
         }
       } catch (err) {
-        console.warn('Initialization notice:', err);
+        console.warn('Workspace load error:', err);
       } finally {
-        setIsInitialLoading(false);
+        if (mounted) setIsWorkspaceLoading(false);
       }
     }
-    init();
-  }, []);
+
+    loadUserWorkspace();
+    return () => {
+      mounted = false;
+    };
+  }, [isAuthenticated, user?.id, user?.has_profile]);
 
   const handleGeneratePlan = async () => {
     setIsGenerating(true);
     setBackendError(null);
     try {
-      // 1. Save profile and pantry to SQLite
       await Promise.all([
-        saveProfile(profile).catch(() => null),
+        saveProfile(profile),
         savePantry(
           Object.entries(pantry).map(([food_id, quantity]) => {
-            const f = foods.find(item => item.id === food_id);
+            const f = foods.find((item) => item.id === food_id);
             return { food_id, quantity, unit: f?.unit || 'g' };
           })
-        ).catch(() => null)
+        ),
       ]);
 
-      // 2. Call Plan Generate API
       const res = await generateFullPlan({
         profile,
         pantry,
-        extra_budget_inr: profile.extra_budget_inr || 0.0
+        extra_budget_inr: profile.extra_budget_inr || 0.0,
       });
 
       setPlanData(res);
@@ -123,16 +163,12 @@ export default function App() {
         confetti({
           particleCount: 50,
           spread: 60,
-          origin: { y: 0.7 }
+          origin: { y: 0.7 },
         });
-      } catch (e) {
-        // Confetti fallback
-      }
+      } catch {}
     } catch (err) {
       console.error('Plan generation failed:', err);
-      setBackendError(
-        'Could not reach the FastAPI backend server. If you just deployed on Render free tier, the backend takes ~30-45 seconds to spin up from cold sleep. Please wait 30 seconds and click Generate again, or ensure VITE_API_URL is set in Vercel settings.'
-      );
+      setBackendError(err.message || 'Could not generate plan. Please verify your connection.');
     } finally {
       setIsGenerating(false);
     }
@@ -146,14 +182,14 @@ export default function App() {
       const res = await upgradeBudget({
         profile: updatedProfile,
         pantry,
-        extra_budget_inr: newVal
+        extra_budget_inr: newVal,
       });
 
       if (res && res.meal_plan) {
-        setPlanData(prev => ({
+        setPlanData((prev) => ({
           ...prev,
           extra_budget: res.extra_budget,
-          meal_plan: res.meal_plan
+          meal_plan: res.meal_plan,
         }));
       }
     } catch (err) {
@@ -167,7 +203,7 @@ export default function App() {
       const res = await generateFullPlan({
         profile,
         pantry,
-        extra_budget_inr: profile.extra_budget_inr || 0.0
+        extra_budget_inr: profile.extra_budget_inr || 0.0,
       });
       setPlanData(res);
     } catch (err) {
@@ -177,20 +213,52 @@ export default function App() {
     }
   };
 
-  if (isInitialLoading) {
+  // Compute contextual blurred photography backdrop variant
+  const getBackdropVariant = () => {
+    if (!isAuthenticated) return 'auth';
+    if (activeView === 'meals') return 'meals';
+    if (activeView === 'workouts') {
+      const env = planData?.workout_plan?.environment || profile.workout_environment;
+      return env === 'with_gym' ? 'workout-gym' : 'workout-home';
+    }
+    if (activeView === 'wizard') {
+      if (wizardStep === 2) return 'pantry';
+      if (wizardStep === 3) {
+        return profile.workout_environment === 'with_gym' ? 'workout-gym' : 'workout-home';
+      }
+      return 'dashboard';
+    }
+    return 'dashboard';
+  };
+
+  if (authLoading || isWorkspaceLoading) {
     return (
-      <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col items-center justify-center space-y-4">
-        <Loader2 className="w-10 h-10 text-amber-500 animate-spin" />
-        <h2 className="text-xl font-bold tracking-tight">Initializing NutriForge Engine...</h2>
-        <p className="text-xs text-slate-500">Loading ground-truth datasets and verifying mathematical invariants</p>
+      <div className="min-h-screen bg-[#0B0F0E] text-[#F3F7F5] relative flex flex-col items-center justify-center space-y-4">
+        <ContextualBackdrop variant="auth" />
+        <div className="relative z-10 flex flex-col items-center space-y-3 glass-card px-8 py-7 rounded-3xl">
+          <Loader2 className="w-10 h-10 text-emerald-400 animate-spin" />
+          <h2 className="text-lg font-bold tracking-tight">Initializing NutriForge...</h2>
+          <p className="text-xs text-[#A3B5AD]">
+            Verifying encrypted session & loading isolated workspace
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!isAuthenticated) {
+    return (
+      <div className="min-h-screen bg-[#0B0F0E] text-[#F3F7F5] relative flex flex-col">
+        <ContextualBackdrop variant="auth" />
+        <AuthViews />
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans selection:bg-amber-500 selection:text-black">
-      
-      {/* Sticky Header Navbar */}
+    <div className="min-h-screen bg-[#0B0F0E] text-[#F3F7F5] relative flex flex-col font-sans selection:bg-emerald-500 selection:text-[#0B0F0E]">
+      <ContextualBackdrop variant={getBackdropVariant()} />
+
       <Header
         activeView={activeView}
         setActiveView={setActiveView}
@@ -199,24 +267,20 @@ export default function App() {
         minimumGap={planData?.minimum_gap}
       />
 
-      {/* Backend Notice / Error Guidance Banner */}
       {backendError && (
-        <div className="bg-amber-950/80 border-b border-amber-500/40 px-4 py-3 text-center text-xs text-amber-200 flex items-center justify-between gap-3 animate-fade-in">
-          <div className="flex-1 text-center font-medium">
-            ⚠️ {backendError}
-          </div>
+        <div className="relative z-20 bg-rose-950/80 backdrop-blur-md border-b border-rose-400/35 px-4 py-3 text-center text-xs text-rose-200 flex items-center justify-between gap-3 animate-fade-in">
+          <div className="flex-1 text-center font-medium">⚠️ {backendError}</div>
           <button
             type="button"
             onClick={() => setBackendError(null)}
-            className="text-amber-400 hover:text-white font-black text-sm px-2 cursor-pointer"
+            className="text-rose-300 hover:text-white font-black text-sm px-2 cursor-pointer"
           >
             ✕
           </button>
         </div>
       )}
 
-      {/* Main Content Router */}
-      <main className="flex-1 pb-16">
+      <main className="relative z-10 flex-1 pb-16">
         {activeView === 'wizard' && (
           <OnboardingWizard
             profile={profile}
@@ -226,6 +290,7 @@ export default function App() {
             foods={foods}
             onGeneratePlan={handleGeneratePlan}
             isGenerating={isGenerating}
+            onStepChange={setWizardStep}
           />
         )}
 
@@ -238,10 +303,28 @@ export default function App() {
           />
         )}
 
+        {activeView === 'dashboard' && !planData && (
+          <div className="max-w-2xl mx-auto py-16 px-4 text-center">
+            <div className="glass-card rounded-3xl p-8 space-y-4">
+              <h2 className="text-xl font-extrabold text-[#F3F7F5]">Complete Your Setup</h2>
+              <p className="text-xs text-[#A3B5AD]">
+                Finish setting up your biometrics and pantry inventory to generate your deterministic plan.
+              </p>
+              <button
+                type="button"
+                onClick={() => setActiveView('wizard')}
+                className="px-6 py-3 rounded-2xl bg-gradient-to-r from-emerald-500 to-emerald-400 text-[#0B0F0E] font-extrabold text-xs shadow-emerald-glow"
+              >
+                Open Biometrics & Pantry Setup
+              </button>
+            </div>
+          </div>
+        )}
+
         {activeView === 'meals' && planData && (
           <MealPlanView
             mealPlan={planData.meal_plan}
-            setMealPlan={(updated) => setPlanData(prev => ({ ...prev, meal_plan: updated }))}
+            setMealPlan={(updated) => setPlanData((prev) => ({ ...prev, meal_plan: updated }))}
             sufficiency={planData.sufficiency}
             minimumGap={planData.minimum_gap}
             extraBudget={planData.extra_budget}
@@ -253,26 +336,70 @@ export default function App() {
           />
         )}
 
+        {activeView === 'meals' && !planData && (
+          <div className="max-w-2xl mx-auto py-16 px-4 text-center">
+            <div className="glass-card rounded-3xl p-8 space-y-4">
+              <h2 className="text-xl font-extrabold text-[#F3F7F5]">No Meal Plan Yet</h2>
+              <p className="text-xs text-[#A3B5AD]">
+                Generate your deterministic meal timetable from your pantry stock first.
+              </p>
+              <button
+                type="button"
+                onClick={() => setActiveView('wizard')}
+                className="px-6 py-3 rounded-2xl bg-gradient-to-r from-emerald-500 to-emerald-400 text-[#0B0F0E] font-extrabold text-xs shadow-emerald-glow"
+              >
+                Go to Setup Wizard
+              </button>
+            </div>
+          </div>
+        )}
+
         {activeView === 'workouts' && planData && (
           <WorkoutView
             workoutPlan={planData.workout_plan}
-            setWorkoutPlan={(updated) => setPlanData(prev => ({ ...prev, workout_plan: updated }))}
+            setWorkoutPlan={(updated) =>
+              setPlanData((prev) => ({ ...prev, workout_plan: updated }))
+            }
             profile={profile}
             setProfile={setProfile}
             pantry={pantry}
             extraBudget={planData.extra_budget}
           />
         )}
+
+        {activeView === 'workouts' && !planData && (
+          <div className="max-w-2xl mx-auto py-16 px-4 text-center">
+            <div className="glass-card rounded-3xl p-8 space-y-4">
+              <h2 className="text-xl font-extrabold text-[#F3F7F5]">No Workout Plan Yet</h2>
+              <p className="text-xs text-[#A3B5AD]">
+                Complete Step 3 in the setup wizard to generate your Gym or Home split.
+              </p>
+              <button
+                type="button"
+                onClick={() => setActiveView('wizard')}
+                className="px-6 py-3 rounded-2xl bg-gradient-to-r from-orange-500 to-orange-600 text-white font-extrabold text-xs shadow-copper-glow"
+              >
+                Go to Setup Wizard
+              </button>
+            </div>
+          </div>
+        )}
       </main>
 
-      {/* Footer */}
-      <footer className="border-t border-slate-900 bg-slate-950 py-6 text-center text-xs text-slate-500">
+      <footer className="relative z-10 border-t border-white/10 bg-[#0B0F0E]/75 backdrop-blur-xl py-5 text-center text-xs text-[#A3B5AD]">
         <div className="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-2">
-          <span>⚡ NutriForge — Deterministic Pantry, Budget-Gap & Physique Planner</span>
+          <span>⚡ NutriForge — Isolated Multi-User Pantry, Budget-Gap & Physique Planner</span>
           <span>Zero AI Hallucinations • 100% Mathematical Rigor (4P + 4C + 9F == kcal)</span>
         </div>
       </footer>
-
     </div>
+  );
+}
+
+export default function App() {
+  return (
+    <AuthProvider>
+      <AuthenticatedWorkspace />
+    </AuthProvider>
   );
 }

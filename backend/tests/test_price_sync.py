@@ -11,9 +11,10 @@ from sqlalchemy.orm import sessionmaker
 # Ensure backend directory is in path
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from database import Base
+from database import Base, get_db
 import models
-from main import app
+from main import app, reset_rate_limiter
+from auth import hash_password, create_access_token
 from price_sync import (
     sync_daily_prices,
     get_effective_prices,
@@ -25,21 +26,35 @@ from engine import (
     solve_minimum_gap,
     generate_7day_meal_plan
 )
+from sqlalchemy.pool import StaticPool
 
 # In-memory SQLite for testing price sync
 TEST_DB_URL = "sqlite:///:memory:"
-test_engine = create_engine(TEST_DB_URL, connect_args={"check_same_thread": False})
+test_engine = create_engine(
+    TEST_DB_URL,
+    connect_args={"check_same_thread": False},
+    poolclass=StaticPool
+)
 TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=test_engine)
 
-@pytest.fixture(scope="function")
+@pytest.fixture(scope="function", autouse=True)
 def db_session():
+    reset_rate_limiter()
     Base.metadata.create_all(bind=test_engine)
+    def override_get_db():
+        db = TestingSessionLocal()
+        try:
+            yield db
+        finally:
+            db.close()
+    app.dependency_overrides[get_db] = override_get_db
     db = TestingSessionLocal()
     try:
         yield db
     finally:
         db.close()
         Base.metadata.drop_all(bind=test_engine)
+        app.dependency_overrides.pop(get_db, None)
 
 client = TestClient(app)
 
@@ -293,22 +308,33 @@ def test_zero_regression_on_calorie_macro_identity_and_gap_solver(db_session):
         assert cal == round((p * 4.0) + (c * 4.0) + (f * 9.0))
 
 
-def test_price_api_endpoints_integration():
+def test_price_api_endpoints_integration(db_session):
     """
     Test 7: REST API Integration
     - GET /api/prices/status
     - PUT /api/prices/override/{food_id}
     - DELETE /api/prices/override/{food_id}
     """
+    user = models.User(
+        name="Price User",
+        email="priceuser@example.com",
+        password_hash=hash_password("TestPass123"),
+        is_verified=1,
+    )
+    db_session.add(user)
+    db_session.commit()
+    db_session.refresh(user)
+    auth_headers = {"Authorization": f"Bearer {create_access_token(user.id)}"}
+
     # 1. Status endpoint
-    r_stat = client.get("/api/prices/status")
+    r_stat = client.get("/api/prices/status", headers=auth_headers)
     assert r_stat.status_code == 200
     stat_data = r_stat.json()
     assert "mode" in stat_data
     assert "effective_prices" in stat_data
 
     # 2. Put Override
-    r_put = client.put("/api/prices/override/onion", json={"custom_price": 4.50})
+    r_put = client.put("/api/prices/override/onion", json={"custom_price": 4.50}, headers=auth_headers)
     assert r_put.status_code == 200
     put_data = r_put.json()
     assert put_data["status"] == "success"
@@ -317,11 +343,11 @@ def test_price_api_endpoints_integration():
     assert put_data["effective_price"]["price"] == 4.50
 
     # 3. Put Invalid Food ID
-    r_bad = client.put("/api/prices/override/fake_food_xyz", json={"custom_price": 10.0})
+    r_bad = client.put("/api/prices/override/fake_food_xyz", json={"custom_price": 10.0}, headers=auth_headers)
     assert r_bad.status_code == 404
 
     # 4. Delete Override
-    r_del = client.delete("/api/prices/override/onion")
+    r_del = client.delete("/api/prices/override/onion", headers=auth_headers)
     assert r_del.status_code == 200
     del_data = r_del.json()
     assert del_data["status"] == "reset"

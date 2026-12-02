@@ -2,6 +2,9 @@
 
 **NutriForge** is a production-grade, mathematically rigorous web application that generates deterministic diet plans, pantry-gap investment recommendations, and Gym / Home workout timetables to guide a user to their target build.
 
+> **Course Deliverables (B.Tech Sem-3 Software Engineering):**  
+> 📊 **[View Presentation Deck Online (Slides 1–6)](./presentation/README.md)** &bull; 📥 **[Download PowerPoint (.pptx)](./presentation/NutriForge_Presentation.pptx)** &bull; 📄 **[Download Presentation (PDF)](./presentation/NutriForge_Presentation.pdf)** &bull; 📄 **[View IEEE-830 SRS Document (PDF)](./SRS/SRS.pdf)**
+
 ---
 
 ## 🛡️ Non-Negotiable Engineering Invariants
@@ -70,7 +73,7 @@ python backend/scripts/verify_personas.py
 - **5-Gate Sufficiency Audit:**
   - Gate 1: Protein $\ge 90\%$ weekly target
   - Gate 2: Calories $\ge 90\%$ weekly target
-  - Gate 3: Vegetables $\ge 1400$g (14 servings)
+  - Gate 3: Vegetables $\ge 1400gm$ (14 servings)
   - Gate 4: Fruits $\ge 7$ servings
   - Gate 5: Cookable dishes available for all 4 slots (Breakfast, Lunch, Snack, Dinner)
 - **Branch 1 (Sufficient):** Status banner **"100% Pantry Covered (₹0 extra)"**.

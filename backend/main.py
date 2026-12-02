@@ -22,7 +22,7 @@ from apscheduler.triggers.cron import CronTrigger
 # Load backend/.env before importing modules relying on env vars
 load_dotenv(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env"))
 
-from database import engine, Base, get_db, SessionLocal, init_and_migrate_db
+from database import engine, Base, get_db, SessionLocal, init_and_migrate_db, get_storage_diagnostics
 import models
 from auth import (
     validate_startup_config,
@@ -347,7 +347,12 @@ class WorkoutProgressInput(BaseModel):
 
 @app.get("/api/health")
 def health_check():
-    return {"status": "ok", "service": "nutriforge", "version": "2.0.0"}
+    return {
+        "status": "ok",
+        "service": "nutriforge",
+        "version": "2.0.0",
+        **get_storage_diagnostics(),
+    }
 
 
 @app.get("/api/foods")

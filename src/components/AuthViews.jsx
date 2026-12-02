@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { usePhotoTheme } from '../context/PhotoThemeContext';
+import { fetchBackendHealth } from '../services/api';
 import OtpInput from './OtpInput';
 
 export default function AuthViews() {
@@ -49,8 +50,23 @@ export default function AuthViews() {
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState(null);
+  const [ephemeralDbWarning, setEphemeralDbWarning] = useState(false);
   const [otpShake, setOtpShake] = useState(false);
   const [cooldownSeconds, setCooldownSeconds] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    fetchBackendHealth()
+      .then((res) => {
+        if (active && res?.ephemeral_warning) {
+          setEphemeralDbWarning(true);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (pendingEmail) {
@@ -232,6 +248,15 @@ export default function AuthViews() {
 
       {/* Main Frosted Glass Auth Card */}
       <div className="w-full max-w-md glass-card rounded-3xl p-7 sm:p-8 space-y-6 animate-fade-in">
+        {ephemeralDbWarning && (
+          <div className="p-3.5 rounded-2xl bg-amber-950/75 border border-amber-400/45 text-amber-200 text-xs flex items-start gap-2.5">
+            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-amber-300" />
+            <span className="leading-relaxed">
+              Backend is currently running on temporary Render storage (<code className="font-mono">DATABASE_URL</code> not set). Set <code className="font-mono">DATABASE_URL</code> in Render to a free PostgreSQL DB (Neon/Supabase/Render) so accounts never reset after idle sleep.
+            </span>
+          </div>
+        )}
+
         {authNotice && (
           <div className="p-3.5 rounded-2xl theme-accent-badge text-xs flex items-start gap-2.5">
             <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 theme-accent-text" />

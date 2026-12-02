@@ -2,21 +2,25 @@ import os
 import shutil
 import logging
 from datetime import datetime, timezone
+from dotenv import load_dotenv
 from sqlalchemy import create_engine, event, inspect, text
 from sqlalchemy.orm import declarative_base, sessionmaker
 
 logger = logging.getLogger("nutriforge.db")
 
 DB_DIR = os.path.dirname(os.path.abspath(__file__))
+load_dotenv(os.path.join(DB_DIR, ".env"))
 DB_PATH = os.path.join(DB_DIR, "nutriforge.db")
 
 
 def _resolve_database_url() -> str:
     env_url = os.getenv("DATABASE_URL", "").strip()
     if env_url:
-        # Normalize legacy Heroku/Render postgres:// scheme to SQLAlchemy postgresql://
+        # Normalize legacy schemes to SQLAlchemy + psycopg v3 dialect cleanly
         if env_url.startswith("postgres://"):
-            env_url = "postgresql://" + env_url[len("postgres://"):]
+            env_url = "postgresql+psycopg://" + env_url[len("postgres://"):]
+        elif env_url.startswith("postgresql://"):
+            env_url = "postgresql+psycopg://" + env_url[len("postgresql://"):]
         return env_url
     return f"sqlite:///{DB_PATH}"
 
@@ -27,6 +31,9 @@ IS_SQLITE = SQLALCHEMY_DATABASE_URL.startswith("sqlite")
 engine_kwargs = {"pool_pre_ping": True}
 if IS_SQLITE:
     engine_kwargs["connect_args"] = {"check_same_thread": False}
+else:
+    # Recycle pooled Postgres SSL connections before cloud idle timeouts
+    engine_kwargs["pool_recycle"] = 300
 
 engine = create_engine(SQLALCHEMY_DATABASE_URL, **engine_kwargs)
 
@@ -40,6 +47,15 @@ if IS_SQLITE:
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
 Base = declarative_base()
+
+
+def get_storage_diagnostics() -> dict:
+    is_render = bool(os.getenv("RENDER") or os.getenv("RENDER_SERVICE_ID"))
+    return {
+        "database": "sqlite" if IS_SQLITE else "postgresql",
+        "persistent_storage": not IS_SQLITE,
+        "ephemeral_warning": bool(IS_SQLITE and is_render),
+    }
 
 
 def get_db():

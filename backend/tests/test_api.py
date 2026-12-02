@@ -60,6 +60,13 @@ client = TestClient(app)
 
 
 def test_static_catalog_endpoints():
+    r_health = client.get("/api/health")
+    assert r_health.status_code == 200
+    health_data = r_health.json()
+    assert health_data["status"] == "ok"
+    assert health_data["database"] in ("sqlite", "postgresql")
+    assert isinstance(health_data["persistent_storage"], bool)
+
     r_foods = client.get("/api/foods")
     assert r_foods.status_code == 200
     foods = r_foods.json()

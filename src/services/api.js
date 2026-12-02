@@ -5,6 +5,10 @@ import { apiRequest } from '../api/client';
 
 // --- PUBLIC CATALOG ENDPOINTS (SAFE STATIC FALLBACKS IF OFFLINE) ---
 
+export function fetchBackendHealth() {
+  return apiRequest('/health', { skipAuth: true });
+}
+
 export async function fetchFoods(category = null) {
   try {
     const path = category ? `/foods?category=${encodeURIComponent(category)}` : '/foods';

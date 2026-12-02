@@ -41,7 +41,8 @@ def isolated_auth_db():
             db.close()
 
     app.dependency_overrides[get_db] = override_get_db
-    yield
+    with patch.dict(os.environ, {"EMAIL_MODE": "console"}):
+        yield
     Base.metadata.drop_all(bind=test_engine)
     app.dependency_overrides.pop(get_db, None)
 

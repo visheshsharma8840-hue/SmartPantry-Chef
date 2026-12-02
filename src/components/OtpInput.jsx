@@ -84,10 +84,10 @@ export default function OtpInput({ value = '', onChange, hasError = false, disab
           aria-label={`OTP digit ${idx + 1}`}
           className={`w-11 h-14 sm:w-12 sm:h-14 text-center text-xl font-extrabold font-mono-num rounded-2xl border backdrop-blur-md transition-all focus:outline-none ${
             hasError
-              ? 'bg-rose-950/50 border-rose-400 text-rose-200 focus:ring-2 focus:ring-rose-500/40'
+              ? 'bg-rose-950/60 border-rose-400 text-rose-200 focus:ring-2 focus:ring-rose-500/40'
               : digit
-              ? 'bg-[#0B0F0E]/85 border-emerald-400/70 text-[#F3F7F5] shadow-emerald-glow focus:border-emerald-300 focus:ring-2 focus:ring-emerald-500/30'
-              : 'bg-[#0B0F0E]/65 border-white/15 text-[#F3F7F5] focus:border-emerald-400 focus:ring-2 focus:ring-emerald-500/25'
+              ? 'theme-input theme-accent-ring text-[#F3F7F5]'
+              : 'theme-input text-[#F3F7F5]'
           }`}
         />
       ))}

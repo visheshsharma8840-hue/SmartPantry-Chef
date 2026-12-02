@@ -7,8 +7,10 @@ import {
   CheckCircle2,
   AlertTriangle,
   LogOut,
+  Palette,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { usePhotoTheme } from '../context/PhotoThemeContext';
 
 export default function Header({
   activeView,
@@ -18,6 +20,7 @@ export default function Header({
   minimumGap,
 }) {
   const { user, logout } = useAuth();
+  const { shufflePhoto, activePalette } = usePhotoTheme();
 
   const views = [
     { id: 'wizard', label: '1. Biometrics & Pantry', icon: Dumbbell },
@@ -39,7 +42,7 @@ export default function Header({
   };
 
   return (
-    <header className="sticky top-0 z-40 bg-[#0B0F0E]/75 backdrop-blur-xl border-b border-white/10 text-[#F3F7F5]">
+    <header className="sticky top-0 z-40 theme-header text-[#F3F7F5]">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-16 sm:h-20 gap-3">
           {/* Logo & Branding */}
@@ -47,7 +50,7 @@ export default function Header({
             className="flex items-center gap-3 cursor-pointer shrink-0"
             onClick={() => setActiveView('dashboard')}
           >
-            <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-gradient-to-tr from-emerald-500 via-emerald-400 to-orange-500 flex items-center justify-center shadow-emerald-glow text-[#0B0F0E] font-black text-xl">
+            <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl theme-accent-bg flex items-center justify-center font-black text-xl">
               ⚡
             </div>
             <div>
@@ -55,11 +58,11 @@ export default function Header({
                 <h1 className="text-lg sm:text-xl font-extrabold tracking-tight text-[#F3F7F5]">
                   NutriForge
                 </h1>
-                <span className="hidden sm:inline-block text-[10px] uppercase font-bold tracking-widest px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-400/25">
+                <span className="hidden sm:inline-block text-[10px] uppercase font-bold tracking-widest px-2 py-0.5 rounded-full theme-accent-badge">
                   Deterministic
                 </span>
               </div>
-              <p className="text-[11px] text-[#A3B5AD] hidden sm:block">
+              <p className="text-[11px] text-[#D5E2DC] hidden sm:block">
                 Pantry, Budget-Gap & Physique Planner
               </p>
             </div>
@@ -68,16 +71,8 @@ export default function Header({
           {/* Quick Status Badges */}
           <div className="hidden xl:flex items-center gap-2.5 text-xs">
             {profile && (
-              <div className="flex items-center gap-2 bg-[#111715]/80 border border-white/10 px-3 py-1.5 rounded-xl">
-                <span
-                  className={`font-bold text-xs flex items-center gap-1 ${
-                    profile.diet_type === 'veg'
-                      ? 'text-emerald-400'
-                      : profile.diet_type === 'eggetarian'
-                      ? 'text-orange-400'
-                      : 'text-rose-400'
-                  }`}
-                >
+              <div className="flex items-center gap-2 glass-subcard px-3 py-1.5 rounded-xl">
+                <span className="font-bold text-xs flex items-center gap-1 theme-accent-text">
                   <span>
                     {profile.diet_type === 'veg'
                       ? '🌱 Pure Veg'
@@ -86,11 +81,11 @@ export default function Header({
                       : '🥩 Non-Veg'}
                   </span>
                 </span>
-                <span className="text-white/15">|</span>
-                <span className="font-bold uppercase text-orange-400 tracking-wide">
+                <span className="text-white/20">|</span>
+                <span className="font-bold uppercase theme-accent-text tracking-wide">
                   {profile.goal?.replace('_', ' ')}
                 </span>
-                <span className="text-white/15">|</span>
+                <span className="text-white/20">|</span>
                 <span className="text-[#F3F7F5] font-mono-num font-medium">
                   {profile.weight_kg}kg → {profile.target_weight_kg}kg
                 </span>
@@ -101,8 +96,8 @@ export default function Header({
               <div
                 className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl border font-semibold ${
                   isSufficient
-                    ? 'bg-emerald-950/50 text-emerald-300 border-emerald-400/30'
-                    : 'bg-orange-950/50 text-orange-300 border-orange-400/30'
+                    ? 'bg-emerald-950/60 text-emerald-300 border-emerald-400/35'
+                    : 'theme-accent-badge'
                 }`}
               >
                 {isSufficient ? (
@@ -125,17 +120,14 @@ export default function Header({
             {views.map((v) => {
               const active = activeView === v.id;
               const Icon = v.icon;
-              const isTrainingTab = v.id === 'workouts';
               return (
                 <button
                   key={v.id}
                   onClick={() => setActiveView(v.id)}
                   className={`px-2.5 sm:px-3.5 py-2 rounded-xl text-xs font-semibold transition-all flex items-center gap-1.5 ${
                     active
-                      ? isTrainingTab
-                        ? 'bg-gradient-to-r from-orange-500 to-orange-600 text-white shadow-copper-glow font-bold'
-                        : 'bg-gradient-to-r from-emerald-500 to-emerald-400 text-[#0B0F0E] shadow-emerald-glow font-bold'
-                      : 'text-[#A3B5AD] hover:text-[#F3F7F5] hover:bg-white/5 border border-transparent hover:border-white/10'
+                      ? 'theme-accent-bg font-bold'
+                      : 'text-[#D5E2DC] hover:text-[#F3F7F5] hover:bg-white/10 border border-transparent hover:border-white/15'
                   }`}
                 >
                   <Icon className="w-4 h-4 shrink-0" />
@@ -145,14 +137,23 @@ export default function Header({
             })}
           </nav>
 
-          {/* Authenticated User Pill & Logout */}
+          {/* Theme Photo Shuffler + Authenticated User Pill & Logout */}
           {user && (
-            <div className="flex items-center gap-2 pl-2 border-l border-white/10 shrink-0">
-              <div className="hidden sm:flex items-center gap-2 bg-[#111715]/80 border border-white/10 px-2.5 py-1.5 rounded-xl">
-                <div className="w-6 h-6 rounded-lg bg-gradient-to-tr from-emerald-500 to-orange-500 text-[#0B0F0E] font-black text-[11px] flex items-center justify-center">
+            <div className="flex items-center gap-2 pl-2 border-l border-white/15 shrink-0">
+              <button
+                type="button"
+                onClick={() => shufflePhoto()}
+                title={`Switch backdrop & palette (${activePalette?.label || 'Photo Theme'})`}
+                className="p-2 rounded-xl glass-subcard hover:theme-accent-border text-xs font-bold theme-accent-text transition-all flex items-center gap-1.5"
+              >
+                <Palette className="w-4 h-4" />
+              </button>
+
+              <div className="hidden sm:flex items-center gap-2 glass-subcard px-2.5 py-1.5 rounded-xl">
+                <div className="w-6 h-6 rounded-lg theme-accent-bg font-black text-[11px] flex items-center justify-center">
                   {getInitials(user.name)}
                 </div>
-                <span className="text-xs font-semibold text-[#F3F7F5] max-w-[100px] truncate">
+                <span className="text-xs font-semibold text-[#F3F7F5] max-w-[90px] truncate">
                   {user.name}
                 </span>
               </div>
@@ -161,7 +162,7 @@ export default function Header({
                 type="button"
                 onClick={logout}
                 title="Sign out"
-                className="px-2.5 sm:px-3 py-2 rounded-xl bg-white/5 hover:bg-rose-500/20 border border-white/10 hover:border-rose-400/40 text-xs font-bold text-[#A3B5AD] hover:text-rose-200 transition-all flex items-center gap-1.5"
+                className="px-2.5 sm:px-3 py-2 rounded-xl bg-white/5 hover:bg-rose-500/25 border border-white/15 hover:border-rose-400/45 text-xs font-bold text-[#D5E2DC] hover:text-rose-100 transition-all flex items-center gap-1.5"
               >
                 <LogOut className="w-3.5 h-3.5" />
                 <span className="hidden md:inline">Logout</span>

@@ -183,7 +183,7 @@ export default function OnboardingWizard({
       {/* Wizard Progress Steps Bar */}
       <div className="mb-8">
         <div className="flex items-center justify-between max-w-2xl mx-auto relative">
-          <div className="absolute left-0 top-1/2 -translate-y-1/2 h-0.5 w-full bg-white/10 -z-0"></div>
+          <div className="absolute left-0 top-1/2 -translate-y-1/2 h-0.5 w-full bg-white/15 -z-0"></div>
 
           {[
             { num: 1, label: 'Biometrics & Body Comp' },
@@ -198,23 +198,17 @@ export default function OnboardingWizard({
                   onClick={() => setStep(s.num)}
                   className={`w-10 h-10 rounded-full font-bold text-sm flex items-center justify-center transition-all ${
                     isCurrent
-                      ? s.num === 3
-                        ? 'bg-gradient-to-r from-orange-500 to-orange-600 text-white ring-4 ring-orange-500/20 font-black shadow-copper-glow'
-                        : 'bg-gradient-to-r from-emerald-500 to-emerald-400 text-[#0B0F0E] ring-4 ring-emerald-500/20 font-black shadow-emerald-glow'
+                      ? 'theme-accent-bg font-black ring-4 ring-white/15'
                       : isDone
-                      ? 'bg-emerald-500 text-[#0B0F0E] font-bold'
-                      : 'bg-[#111715] text-[#A3B5AD] border border-white/15'
+                      ? 'theme-accent-bg font-bold opacity-85'
+                      : 'glass-subcard text-[#D5E2DC]'
                   }`}
                 >
                   {isDone ? <Check className="w-5 h-5 stroke-[3]" /> : s.num}
                 </button>
                 <span
                   className={`text-xs mt-2 font-medium ${
-                    isCurrent
-                      ? s.num === 3
-                        ? 'text-orange-400 font-bold'
-                        : 'text-emerald-400 font-bold'
-                      : 'text-[#A3B5AD]'
+                    isCurrent ? 'theme-accent-text font-bold' : 'text-[#D5E2DC]'
                   }`}
                 >
                   {s.label}
@@ -228,18 +222,18 @@ export default function OnboardingWizard({
       {/* STEP 1: Biometrics, Target Build & Body Composition */}
       {step === 1 && (
         <div className="glass-card rounded-3xl p-6 sm:p-8 space-y-8">
-          <div className="border-b border-white/10 pb-4">
+          <div className="border-b border-white/15 pb-4">
             <h2 className="text-2xl font-extrabold text-[#F3F7F5] flex items-center gap-2">
-              <Scale className="w-6 h-6 text-emerald-400" /> Biometrics & Physique Objectives
+              <Scale className="w-6 h-6 theme-accent-text" /> Biometrics & Physique Objectives
             </h2>
-            <p className="text-sm text-[#A3B5AD] mt-1">
+            <p className="text-sm text-[#D5E2DC] mt-1">
               Deterministic calculations based on Mifflin-St Jeor, Katch-McArdle, and safe metabolic rates.
             </p>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
             <div>
-              <label className="text-xs font-bold uppercase tracking-wider text-[#A3B5AD]">
+              <label className="text-xs font-bold uppercase tracking-wider text-[#D5E2DC]">
                 Age
               </label>
               <input
@@ -248,18 +242,18 @@ export default function OnboardingWizard({
                 max="90"
                 value={profile.age}
                 onChange={(e) => setProfile({ ...profile, age: parseInt(e.target.value) || 20 })}
-                className="w-full mt-1.5 px-4 py-2.5 bg-[#0B0F0E]/75 border border-white/12 rounded-xl text-[#F3F7F5] font-semibold focus:border-emerald-400 focus:outline-none"
+                className="w-full mt-1.5 px-4 py-2.5 theme-input rounded-xl font-semibold"
               />
             </div>
 
             <div>
-              <label className="text-xs font-bold uppercase tracking-wider text-[#A3B5AD]">
+              <label className="text-xs font-bold uppercase tracking-wider text-[#D5E2DC]">
                 Biological Sex
               </label>
               <select
                 value={profile.sex}
                 onChange={(e) => setProfile({ ...profile, sex: e.target.value })}
-                className="w-full mt-1.5 px-4 py-2.5 bg-[#0B0F0E]/75 border border-white/12 rounded-xl text-[#F3F7F5] font-semibold focus:border-emerald-400 focus:outline-none"
+                className="w-full mt-1.5 px-4 py-2.5 theme-input rounded-xl font-semibold"
               >
                 <option value="male">Male</option>
                 <option value="female">Female</option>
@@ -267,19 +261,19 @@ export default function OnboardingWizard({
             </div>
 
             <div>
-              <label className="text-xs font-bold uppercase tracking-wider text-[#A3B5AD]">
+              <label className="text-xs font-bold uppercase tracking-wider text-[#D5E2DC]">
                 Height (cm)
               </label>
               <input
                 type="number"
                 value={profile.height_cm}
                 onChange={(e) => setProfile({ ...profile, height_cm: parseFloat(e.target.value) || 170 })}
-                className="w-full mt-1.5 px-4 py-2.5 bg-[#0B0F0E]/75 border border-white/12 rounded-xl text-[#F3F7F5] font-semibold focus:border-emerald-400 focus:outline-none"
+                className="w-full mt-1.5 px-4 py-2.5 theme-input rounded-xl font-semibold"
               />
             </div>
 
             <div>
-              <label className="text-xs font-bold uppercase tracking-wider text-[#A3B5AD]">
+              <label className="text-xs font-bold uppercase tracking-wider text-[#D5E2DC]">
                 Current Weight (kg)
               </label>
               <input
@@ -287,20 +281,20 @@ export default function OnboardingWizard({
                 step="0.5"
                 value={profile.weight_kg}
                 onChange={(e) => setProfile({ ...profile, weight_kg: parseFloat(e.target.value) || 70 })}
-                className="w-full mt-1.5 px-4 py-2.5 bg-[#0B0F0E]/75 border border-white/12 rounded-xl text-[#F3F7F5] font-semibold focus:border-emerald-400 focus:outline-none"
+                className="w-full mt-1.5 px-4 py-2.5 theme-input rounded-xl font-semibold"
               />
             </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
             <div>
-              <label className="text-xs font-bold uppercase tracking-wider text-[#A3B5AD]">
+              <label className="text-xs font-bold uppercase tracking-wider text-[#D5E2DC]">
                 Physique Goal
               </label>
               <select
                 value={profile.goal}
                 onChange={(e) => setProfile({ ...profile, goal: e.target.value })}
-                className="w-full mt-1.5 px-4 py-2.5 bg-[#0B0F0E]/75 border border-white/12 rounded-xl text-[#F3F7F5] font-semibold focus:border-emerald-400 focus:outline-none"
+                className="w-full mt-1.5 px-4 py-2.5 theme-input rounded-xl font-semibold"
               >
                 <option value="cut">Fat Loss / Cut (-400 kcal)</option>
                 <option value="lean_bulk">Lean Muscle Bulk (+300 kcal)</option>
@@ -309,7 +303,7 @@ export default function OnboardingWizard({
             </div>
 
             <div>
-              <label className="text-xs font-bold uppercase tracking-wider text-[#A3B5AD]">
+              <label className="text-xs font-bold uppercase tracking-wider text-[#D5E2DC]">
                 Target Weight (kg)
               </label>
               <input
@@ -319,18 +313,18 @@ export default function OnboardingWizard({
                 onChange={(e) =>
                   setProfile({ ...profile, target_weight_kg: parseFloat(e.target.value) || profile.weight_kg })
                 }
-                className="w-full mt-1.5 px-4 py-2.5 bg-[#0B0F0E]/75 border border-white/12 rounded-xl text-[#F3F7F5] font-semibold focus:border-emerald-400 focus:outline-none"
+                className="w-full mt-1.5 px-4 py-2.5 theme-input rounded-xl font-semibold"
               />
             </div>
 
             <div>
-              <label className="text-xs font-bold uppercase tracking-wider text-[#A3B5AD]">
+              <label className="text-xs font-bold uppercase tracking-wider text-[#D5E2DC]">
                 Activity Level
               </label>
               <select
                 value={profile.activity_level}
                 onChange={(e) => setProfile({ ...profile, activity_level: e.target.value })}
-                className="w-full mt-1.5 px-4 py-2.5 bg-[#0B0F0E]/75 border border-white/12 rounded-xl text-[#F3F7F5] font-semibold focus:border-emerald-400 focus:outline-none"
+                className="w-full mt-1.5 px-4 py-2.5 theme-input rounded-xl font-semibold"
               >
                 <option value="sedentary">Sedentary (Desk Job, 1.2x)</option>
                 <option value="light">Lightly Active (1-3 days, 1.375x)</option>
@@ -340,13 +334,13 @@ export default function OnboardingWizard({
             </div>
 
             <div>
-              <label className="text-xs font-bold uppercase tracking-wider text-[#A3B5AD]">
+              <label className="text-xs font-bold uppercase tracking-wider text-[#D5E2DC]">
                 Dietary Pattern
               </label>
               <select
                 value={profile.diet_type}
                 onChange={(e) => handleDietChange(e.target.value)}
-                className="w-full mt-1.5 px-4 py-2.5 bg-[#0B0F0E]/75 border border-white/12 rounded-xl text-[#F3F7F5] font-semibold focus:border-emerald-400 focus:outline-none"
+                className="w-full mt-1.5 px-4 py-2.5 theme-input rounded-xl font-semibold"
               >
                 <option value="veg">🟢 Pure Vegetarian (Zero Eggs, Zero Meat/Fish)</option>
                 <option value="eggetarian">🟡 Vegetarian with Eggs (Eggs Allowed, Zero Meat/Fish)</option>
@@ -355,13 +349,12 @@ export default function OnboardingWizard({
             </div>
           </div>
 
-          {/* 3-Tier Body Composition Input Mode */}
-          <div className="space-y-4 pt-4 border-t border-white/10">
+          <div className="space-y-4 pt-4 border-t border-white/15">
             <div>
               <h3 className="text-sm font-bold uppercase tracking-wider text-[#F3F7F5]">
                 Body Composition & BMR Mode
               </h3>
-              <p className="text-xs text-[#A3B5AD]">
+              <p className="text-xs text-[#D5E2DC]">
                 Select your input tier to calculate or refine your Lean Body Mass (LBM) and BMR.
               </p>
             </div>
@@ -378,12 +371,12 @@ export default function OnboardingWizard({
                   onClick={() => setProfile({ ...profile, body_comp_mode: m.id })}
                   className={`p-3.5 rounded-2xl border text-left transition-all ${
                     profile.body_comp_mode === m.id
-                      ? 'bg-emerald-500/15 border-emerald-400 text-[#F3F7F5] shadow-emerald-glow'
-                      : 'bg-[#0B0F0E]/60 border-white/10 text-[#A3B5AD] hover:border-white/20'
+                      ? 'theme-accent-ring text-[#F3F7F5]'
+                      : 'glass-subcard text-[#D5E2DC] hover:border-white/25'
                   }`}
                 >
                   <div className="text-xs font-bold text-[#F3F7F5]">{m.title}</div>
-                  <div className="text-[11px] text-[#A3B5AD] mt-1">{m.desc}</div>
+                  <div className="text-[11px] text-[#D5E2DC] mt-1">{m.desc}</div>
                 </button>
               ))}
             </div>
@@ -391,11 +384,11 @@ export default function OnboardingWizard({
             {profile.body_comp_mode === 'quick' && (
               <div className="p-4 glass-subcard rounded-2xl space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-xs font-bold uppercase text-[#A3B5AD]">
+                  <span className="text-xs font-bold uppercase text-[#D5E2DC]">
                     Visual Build Reference (Optional: Tap to estimate baseline body fat)
                   </span>
                   {profile.body_fat_pct && (
-                    <span className="text-xs font-bold text-emerald-400">
+                    <span className="text-xs font-bold theme-accent-text">
                       Selected: ~{profile.body_fat_pct}% BF (Katch-McArdle Active)
                     </span>
                   )}
@@ -411,15 +404,15 @@ export default function OnboardingWizard({
                         onClick={() => handleSelectBuildTier(t)}
                         className={`p-3 rounded-xl border cursor-pointer transition-all ${
                           isSelected
-                            ? 'bg-emerald-500/15 border-emerald-400 text-[#F3F7F5] ring-1 ring-emerald-400'
-                            : 'bg-[#111715]/75 border-white/10 text-[#A3B5AD] hover:border-white/20'
+                            ? 'theme-accent-ring text-[#F3F7F5]'
+                            : 'glass-subcard text-[#D5E2DC] hover:border-white/25'
                         }`}
                       >
                         <div className="flex items-center justify-between text-xs font-bold">
                           <span className="text-[#F3F7F5]">{t.title}</span>
-                          <span className="text-emerald-400 font-mono-num">~{targetBf}%</span>
+                          <span className="theme-accent-text font-mono-num">~{targetBf}%</span>
                         </div>
-                        <p className="text-[10px] text-[#A3B5AD] mt-1 leading-snug">{t.desc}</p>
+                        <p className="text-[10px] text-[#D5E2DC] mt-1 leading-snug">{t.desc}</p>
                       </div>
                     );
                   })}
@@ -430,10 +423,10 @@ export default function OnboardingWizard({
             {profile.body_comp_mode === 'smart_ml' && (
               <div className="p-4 glass-subcard rounded-2xl space-y-4">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold uppercase text-[#A3B5AD] flex items-center gap-1.5">
-                    <Sparkles className="w-4 h-4 text-emerald-400" /> Tape Circumference Inputs
+                  <span className="text-xs font-bold uppercase text-[#D5E2DC] flex items-center gap-1.5">
+                    <Sparkles className="w-4 h-4 theme-accent-text" /> Tape Circumference Inputs
                   </span>
-                  <span className="text-[11px] text-[#A3B5AD]">NHANES Dual-Xray Calibrated</span>
+                  <span className="text-[11px] text-[#D5E2DC]">NHANES Dual-Xray Calibrated</span>
                 </div>
 
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -444,13 +437,13 @@ export default function OnboardingWizard({
                     { key: 'neck_cm', label: 'Neck (cm)' },
                   ].map((fld) => (
                     <div key={fld.key}>
-                      <label className="text-[11px] font-semibold text-[#A3B5AD]">{fld.label}</label>
+                      <label className="text-[11px] font-semibold text-[#D5E2DC]">{fld.label}</label>
                       <input
                         type="number"
                         step="0.5"
                         value={tapeInputs[fld.key]}
                         onChange={(e) => setTapeInputs({ ...tapeInputs, [fld.key]: e.target.value })}
-                        className="w-full mt-1 px-3 py-2 bg-[#111715]/80 border border-white/12 rounded-lg text-xs font-semibold text-[#F3F7F5] focus:border-emerald-400 focus:outline-none"
+                        className="w-full mt-1 px-3 py-2 theme-input rounded-lg text-xs font-semibold"
                       />
                     </div>
                   ))}
@@ -461,28 +454,28 @@ export default function OnboardingWizard({
                     type="button"
                     onClick={handleRunMlPrediction}
                     disabled={isPredicting}
-                    className="w-full sm:w-auto px-5 py-2.5 bg-gradient-to-r from-emerald-500 to-emerald-400 hover:from-emerald-400 hover:to-emerald-300 text-[#0B0F0E] font-bold text-xs rounded-xl shadow-emerald-glow transition-all flex items-center justify-center gap-2"
+                    className="w-full sm:w-auto px-5 py-2.5 theme-accent-bg font-bold text-xs rounded-xl flex items-center justify-center gap-2"
                   >
                     <Sparkles className="w-4 h-4" />
                     {isPredicting ? 'Computing Regression Model...' : 'Predict Body Comp with ML'}
                   </button>
 
                   {mlResult && (
-                    <div className="flex items-center gap-3 text-xs bg-[#111715]/80 px-4 py-2 rounded-xl border border-white/12">
+                    <div className="flex items-center gap-3 text-xs glass-subcard px-4 py-2 rounded-xl">
                       <div>
-                        <span className="text-[#A3B5AD]">Body Fat: </span>
-                        <strong className="text-orange-400 font-mono-num">{mlResult.body_fat_pct}%</strong>
-                        <span className="text-[#A3B5AD] text-[10px]"> (±{mlResult.confidence_band_mae}%)</span>
+                        <span className="text-[#D5E2DC]">Body Fat: </span>
+                        <strong className="theme-accent-text font-mono-num">{mlResult.body_fat_pct}%</strong>
+                        <span className="text-[#D5E2DC] text-[10px]"> (±{mlResult.confidence_band_mae}%)</span>
                       </div>
-                      <div className="h-4 w-px bg-white/10"></div>
+                      <div className="h-4 w-px bg-white/15"></div>
                       <div>
-                        <span className="text-[#A3B5AD]">LBM: </span>
-                        <strong className="text-emerald-400 font-mono-num">{mlResult.lean_body_mass_kg}kg</strong>
+                        <span className="text-[#D5E2DC]">LBM: </span>
+                        <strong className="theme-accent-text font-mono-num">{mlResult.lean_body_mass_kg}kg</strong>
                       </div>
-                      <div className="h-4 w-px bg-white/10"></div>
+                      <div className="h-4 w-px bg-white/15"></div>
                       <div>
-                        <span className="text-[#A3B5AD]">SMM: </span>
-                        <strong className="text-emerald-300 font-mono-num">{mlResult.skeletal_muscle_mass_kg}kg</strong>
+                        <span className="text-[#D5E2DC]">SMM: </span>
+                        <strong className="theme-accent-text font-mono-num">{mlResult.skeletal_muscle_mass_kg}kg</strong>
                       </div>
                     </div>
                   )}
@@ -504,7 +497,7 @@ export default function OnboardingWizard({
                     onChange={(e) =>
                       setProfile({ ...profile, body_fat_pct: parseFloat(e.target.value) || null })
                     }
-                    className="w-full mt-1.5 px-4 py-2 bg-[#111715]/80 border border-white/12 rounded-xl text-[#F3F7F5] font-semibold focus:border-emerald-400 focus:outline-none"
+                    className="w-full mt-1.5 px-4 py-2 theme-input rounded-xl font-semibold"
                   />
                 </div>
                 <div>
@@ -519,7 +512,7 @@ export default function OnboardingWizard({
                     onChange={(e) =>
                       setProfile({ ...profile, skeletal_muscle_pct: parseFloat(e.target.value) || null })
                     }
-                    className="w-full mt-1.5 px-4 py-2 bg-[#111715]/80 border border-white/12 rounded-xl text-[#F3F7F5] font-semibold focus:border-emerald-400 focus:outline-none"
+                    className="w-full mt-1.5 px-4 py-2 theme-input rounded-xl font-semibold"
                   />
                 </div>
               </div>
@@ -530,7 +523,7 @@ export default function OnboardingWizard({
             <button
               type="button"
               onClick={() => setStep(2)}
-              className="px-6 py-3 bg-gradient-to-r from-emerald-500 to-emerald-400 hover:from-emerald-400 hover:to-emerald-300 text-[#0B0F0E] font-extrabold text-sm rounded-2xl transition-all flex items-center gap-2 shadow-emerald-glow hover:-translate-y-0.5"
+              className="px-6 py-3 theme-accent-bg font-extrabold text-sm rounded-2xl flex items-center gap-2 hover:-translate-y-0.5"
             >
               <span>Continue to Pantry Stock</span>
               <ChevronRight className="w-4 h-4" />
@@ -542,12 +535,12 @@ export default function OnboardingWizard({
       {/* STEP 2: Kitchen Pantry Stock */}
       {step === 2 && (
         <div className="glass-card rounded-3xl p-6 sm:p-8 space-y-6">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-white/10 pb-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-white/15 pb-4">
             <div>
               <h2 className="text-2xl font-extrabold text-[#F3F7F5] flex items-center gap-2">
-                <Utensils className="w-6 h-6 text-emerald-400" /> Current Available Pantry Goods
+                <Utensils className="w-6 h-6 theme-accent-text" /> Current Available Pantry Goods
               </h2>
-              <p className="text-sm text-[#A3B5AD] mt-1">
+              <p className="text-sm text-[#D5E2DC] mt-1">
                 Enter actual quantities currently in your kitchen. NutriForge audits sufficiency against all 5 gates.
               </p>
             </div>
@@ -555,16 +548,15 @@ export default function OnboardingWizard({
             <button
               type="button"
               onClick={handleLoadStudentPreset}
-              className="px-4 py-2.5 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-400/30 text-xs font-bold rounded-xl transition-all self-start sm:self-center flex items-center gap-2"
+              className="px-4 py-2.5 theme-accent-badge hover:brightness-110 text-xs font-bold rounded-xl transition-all self-start sm:self-center flex items-center gap-2"
             >
               <span>⚡ Load Student Kitchen Preset</span>
             </button>
           </div>
 
-          {/* Active Dietary Filter Switcher */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 glass-subcard rounded-2xl">
             <div className="flex items-center gap-2">
-              <span className="text-xs font-bold uppercase tracking-wider text-[#A3B5AD]">
+              <span className="text-xs font-bold uppercase tracking-wider text-[#D5E2DC]">
                 Dietary Filter:
               </span>
               <span className="text-xs text-[#F3F7F5] font-medium">
@@ -588,12 +580,8 @@ export default function OnboardingWizard({
                     onClick={() => handleDietChange(opt.id)}
                     className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${
                       isActive
-                        ? opt.id === 'veg'
-                          ? 'bg-emerald-500 text-[#0B0F0E] shadow-emerald-glow'
-                          : opt.id === 'eggetarian'
-                          ? 'bg-orange-500 text-white shadow-copper-glow'
-                          : 'bg-rose-500 text-white shadow-sm'
-                        : 'bg-[#111715]/80 text-[#A3B5AD] hover:text-[#F3F7F5] border border-white/10'
+                        ? 'theme-accent-bg'
+                        : 'glass-subcard text-[#D5E2DC] hover:text-[#F3F7F5]'
                     }`}
                   >
                     <span>{opt.icon}</span>
@@ -604,7 +592,6 @@ export default function OnboardingWizard({
             </div>
           </div>
 
-          {/* Filter Bar */}
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
             <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
               {categories.map((cat) => (
@@ -613,8 +600,8 @@ export default function OnboardingWizard({
                   onClick={() => setSelectedCategory(cat.id)}
                   className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all ${
                     selectedCategory === cat.id
-                      ? 'bg-emerald-500 text-[#0B0F0E] font-bold shadow-emerald-glow'
-                      : 'bg-[#0B0F0E]/65 text-[#A3B5AD] hover:text-[#F3F7F5] border border-white/10'
+                      ? 'theme-accent-bg font-bold'
+                      : 'glass-subcard text-[#D5E2DC] hover:text-[#F3F7F5]'
                   }`}
                 >
                   {cat.label}
@@ -627,11 +614,10 @@ export default function OnboardingWizard({
               placeholder="Search ingredient..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="px-3.5 py-2 bg-[#0B0F0E]/75 border border-white/12 rounded-xl text-xs text-[#F3F7F5] focus:outline-none focus:border-emerald-400"
+              className="px-3.5 py-2 theme-input rounded-xl text-xs"
             />
           </div>
 
-          {/* Responsive 2-3 Column Food Item Grid */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 max-h-[500px] overflow-y-auto pr-1">
             {filteredFoods.map((food) => {
               const currentQty = pantry[food.id] || '';
@@ -642,19 +628,19 @@ export default function OnboardingWizard({
                   key={food.id}
                   className={`p-3.5 rounded-2xl border transition-all flex items-center justify-between gap-3 hover:-translate-y-0.5 ${
                     hasQty
-                      ? 'bg-emerald-950/35 border-emerald-400/50 shadow-emerald-glow'
-                      : 'bg-[#0B0F0E]/65 border-white/10 hover:border-emerald-400/35'
+                      ? 'theme-accent-ring'
+                      : 'glass-subcard hover:border-white/25'
                   }`}
                 >
                   <div className="space-y-0.5 flex-1 min-w-0">
                     <div className="text-xs font-bold text-[#F3F7F5] truncate">{food.name}</div>
-                    <div className="text-[10px] text-[#A3B5AD] flex items-center gap-2">
+                    <div className="text-[10px] text-[#D5E2DC] flex items-center gap-2">
                       <span>
                         ₹{food.price_per_100g_or_unit_inr}/
                         {food.unit === 'piece' ? 'pc' : food.unit === 'ml' ? '100ml' : '100g'}
                       </span>
                       <span className="text-white/20">•</span>
-                      <span className="text-emerald-400 font-mono-num">{food.protein_per_100}g P</span>
+                      <span className="theme-accent-text font-mono-num">{food.protein_per_100}g P</span>
                     </div>
                   </div>
 
@@ -666,9 +652,9 @@ export default function OnboardingWizard({
                       placeholder="0"
                       value={currentQty}
                       onChange={(e) => handlePantryQuantityChange(food.id, e.target.value)}
-                      className="w-20 px-2.5 py-1.5 bg-[#111715]/80 border border-white/12 rounded-lg text-xs text-right font-mono-num text-[#F3F7F5] focus:border-emerald-400 focus:outline-none"
+                      className="w-20 px-2.5 py-1.5 theme-input rounded-lg text-xs text-right font-mono-num"
                     />
-                    <span className="text-[11px] font-bold text-[#A3B5AD] w-8 text-left">
+                    <span className="text-[11px] font-bold text-[#D5E2DC] w-8 text-left">
                       {food.unit}
                     </span>
                   </div>
@@ -677,12 +663,12 @@ export default function OnboardingWizard({
             })}
           </div>
 
-          <div className="flex items-center justify-between text-xs text-[#A3B5AD] pt-2 border-t border-white/10">
+          <div className="flex items-center justify-between text-xs text-[#D5E2DC] pt-2 border-t border-white/15">
             <span>
               Total Unique Items in Stock:{' '}
-              <strong className="text-emerald-400 font-bold">{Object.keys(pantry).length}</strong>
+              <strong className="theme-accent-text font-bold">{Object.keys(pantry).length}</strong>
             </span>
-            <span className="text-[11px] text-[#A3B5AD]/80">
+            <span className="text-[11px] text-[#D5E2DC]/80">
               Only pantry items with quantity &gt; 0 are counted.
             </span>
           </div>
@@ -691,7 +677,7 @@ export default function OnboardingWizard({
             <button
               type="button"
               onClick={() => setStep(1)}
-              className="px-5 py-2.5 bg-white/5 hover:bg-white/10 text-[#F3F7F5] border border-white/10 font-bold text-xs rounded-xl transition-all flex items-center gap-2"
+              className="px-5 py-2.5 glass-subcard hover:bg-white/10 text-[#F3F7F5] font-bold text-xs rounded-xl transition-all flex items-center gap-2"
             >
               <ChevronLeft className="w-4 h-4" />
               <span>Back</span>
@@ -700,7 +686,7 @@ export default function OnboardingWizard({
             <button
               type="button"
               onClick={() => setStep(3)}
-              className="px-6 py-3 bg-gradient-to-r from-emerald-500 to-emerald-400 hover:from-emerald-400 hover:to-emerald-300 text-[#0B0F0E] font-extrabold text-sm rounded-2xl transition-all flex items-center gap-2 shadow-emerald-glow hover:-translate-y-0.5"
+              className="px-6 py-3 theme-accent-bg font-extrabold text-sm rounded-2xl flex items-center gap-2 hover:-translate-y-0.5"
             >
               <span>Continue to Workout Mode</span>
               <ChevronRight className="w-4 h-4" />
@@ -712,11 +698,11 @@ export default function OnboardingWizard({
       {/* STEP 3: Workout Environment & Plan Generation */}
       {step === 3 && (
         <div className="glass-card rounded-3xl p-6 sm:p-8 space-y-8">
-          <div className="border-b border-white/10 pb-4">
+          <div className="border-b border-white/15 pb-4">
             <h2 className="text-2xl font-extrabold text-[#F3F7F5] flex items-center gap-2">
-              <Dumbbell className="w-6 h-6 text-orange-400" /> Training Environment & Split Setup
+              <Dumbbell className="w-6 h-6 theme-accent-text" /> Training Environment & Split Setup
             </h2>
-            <p className="text-sm text-[#A3B5AD] mt-1">
+            <p className="text-sm text-[#D5E2DC] mt-1">
               Select whether you have access to a commercial gym or prefer bodyweight/home progression.
             </p>
           </div>
@@ -726,13 +712,13 @@ export default function OnboardingWizard({
               onClick={() => setProfile({ ...profile, workout_environment: 'with_gym' })}
               className={`p-6 rounded-2xl border cursor-pointer transition-all hover:-translate-y-0.5 ${
                 profile.workout_environment === 'with_gym'
-                  ? 'bg-orange-500/15 border-orange-400 ring-1 ring-orange-400 text-[#F3F7F5] shadow-copper-glow'
-                  : 'bg-[#0B0F0E]/65 border-white/10 text-[#A3B5AD] hover:border-orange-400/35'
+                  ? 'theme-accent-ring text-[#F3F7F5]'
+                  : 'glass-subcard text-[#D5E2DC] hover:border-white/25'
               }`}
             >
               <div className="text-3xl mb-2">🏋️‍♂️</div>
               <h3 className="text-base font-bold text-[#F3F7F5]">With Gym Access</h3>
-              <p className="text-xs text-[#A3B5AD] mt-1 leading-relaxed">
+              <p className="text-xs text-[#D5E2DC] mt-1 leading-relaxed">
                 Compound barbells, cable stations, dumbbell presses, leg press machines, and isolated hypertrophy movements.
               </p>
             </div>
@@ -741,13 +727,13 @@ export default function OnboardingWizard({
               onClick={() => setProfile({ ...profile, workout_environment: 'without_gym' })}
               className={`p-6 rounded-2xl border cursor-pointer transition-all hover:-translate-y-0.5 ${
                 profile.workout_environment === 'without_gym'
-                  ? 'bg-orange-500/15 border-orange-400 ring-1 ring-orange-400 text-[#F3F7F5] shadow-copper-glow'
-                  : 'bg-[#0B0F0E]/65 border-white/10 text-[#A3B5AD] hover:border-orange-400/35'
+                  ? 'theme-accent-ring text-[#F3F7F5]'
+                  : 'glass-subcard text-[#D5E2DC] hover:border-white/25'
               }`}
             >
               <div className="text-3xl mb-2">🏠</div>
               <h3 className="text-base font-bold text-[#F3F7F5]">Without Gym / Home</h3>
-              <p className="text-xs text-[#A3B5AD] mt-1 leading-relaxed">
+              <p className="text-xs text-[#D5E2DC] mt-1 leading-relaxed">
                 Calisthenics, progressive push-up variations, table/backpack inverted rows, split squats, core holds with zero commercial equipment needed.
               </p>
             </div>
@@ -755,7 +741,7 @@ export default function OnboardingWizard({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 pt-2">
             <div>
-              <label className="text-xs font-bold uppercase tracking-wider text-[#A3B5AD]">
+              <label className="text-xs font-bold uppercase tracking-wider text-[#D5E2DC]">
                 Experience Level
               </label>
               <div className="grid grid-cols-2 gap-3 mt-2">
@@ -766,8 +752,8 @@ export default function OnboardingWizard({
                     onClick={() => setProfile({ ...profile, experience_level: lvl })}
                     className={`py-3 px-4 rounded-xl text-xs font-bold uppercase tracking-wider transition-all border ${
                       profile.experience_level === lvl
-                        ? 'bg-gradient-to-r from-orange-500 to-orange-600 text-white border-orange-400 shadow-copper-glow'
-                        : 'bg-[#0B0F0E]/65 text-[#A3B5AD] border-white/10 hover:border-white/20'
+                        ? 'theme-accent-bg border-transparent'
+                        : 'glass-subcard text-[#D5E2DC] hover:border-white/25'
                     }`}
                   >
                     {lvl}
@@ -777,7 +763,7 @@ export default function OnboardingWizard({
             </div>
 
             <div>
-              <label className="text-xs font-bold uppercase tracking-wider text-[#A3B5AD]">
+              <label className="text-xs font-bold uppercase tracking-wider text-[#D5E2DC]">
                 Training Days Per Week
               </label>
               <div className="grid grid-cols-4 gap-2 mt-2">
@@ -788,8 +774,8 @@ export default function OnboardingWizard({
                     onClick={() => setProfile({ ...profile, days_per_week: days })}
                     className={`py-3 rounded-xl text-xs font-extrabold transition-all border ${
                       profile.days_per_week === days
-                        ? 'bg-gradient-to-r from-orange-500 to-orange-600 text-white border-orange-400 shadow-copper-glow'
-                        : 'bg-[#0B0F0E]/65 text-[#A3B5AD] border-white/10 hover:border-white/20'
+                        ? 'theme-accent-bg border-transparent'
+                        : 'glass-subcard text-[#D5E2DC] hover:border-white/25'
                     }`}
                   >
                     {days} Days
@@ -799,14 +785,14 @@ export default function OnboardingWizard({
             </div>
           </div>
 
-          <div className="pt-6 border-t border-white/10 space-y-3">
+          <div className="pt-6 border-t border-white/15 space-y-3">
             <button
               type="button"
               disabled={isGenerating}
               onClick={onGeneratePlan}
-              className="w-full py-4 bg-gradient-to-r from-emerald-500 via-emerald-400 to-orange-500 hover:brightness-110 text-[#0B0F0E] font-black text-base rounded-2xl shadow-emerald-glow transition-all flex items-center justify-center gap-3 disabled:opacity-50 hover:-translate-y-0.5"
+              className="w-full py-4 theme-accent-bg font-black text-base rounded-2xl flex items-center justify-center gap-3 disabled:opacity-50 hover:-translate-y-0.5"
             >
-              <Sparkles className="w-5 h-5 text-[#0B0F0E]" />
+              <Sparkles className="w-5 h-5" />
               <span>
                 {isGenerating
                   ? 'Evaluating Pantry & Generating Deterministic Plan...'
@@ -814,11 +800,11 @@ export default function OnboardingWizard({
               </span>
             </button>
 
-            <div className="flex justify-between items-center text-xs text-[#A3B5AD] pt-1">
+            <div className="flex justify-between items-center text-xs text-[#D5E2DC] pt-1">
               <button
                 type="button"
                 onClick={() => setStep(2)}
-                className="text-[#A3B5AD] hover:text-[#F3F7F5] flex items-center gap-1 font-semibold"
+                className="text-[#D5E2DC] hover:text-[#F3F7F5] flex items-center gap-1 font-semibold"
               >
                 <ChevronLeft className="w-4 h-4" /> Back to Pantry
               </button>

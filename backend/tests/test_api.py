@@ -83,6 +83,16 @@ def test_static_catalog_endpoints():
         assert ex["environment"] == "without_gym"
         assert ex["tutorial_url"].startswith("https://www.youtube.com/")
 
+    # Photo catalog endpoint
+    r_photos = client.get("/api/photos")
+    assert r_photos.status_code == 200
+    photos_data = r_photos.json()
+    assert len(photos_data["food"]) == 5
+    assert len(photos_data["gym"]) == 3
+    r_photo_file = client.get(photos_data["food"][0]["url"])
+    assert r_photo_file.status_code == 200
+    assert client.get("/api/photos/..%2Fmain.py").status_code in (400, 404)
+
 def test_body_comp_ml_endpoint(auth_headers):
     payload = {
         "age": 24,

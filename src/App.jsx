@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect } from 'react';
 import Header from './components/Header';
 import OnboardingWizard from './components/OnboardingWizard';
 import DashboardView from './components/DashboardView';
@@ -7,6 +7,7 @@ import WorkoutView from './components/WorkoutView';
 import ContextualBackdrop from './components/ContextualBackdrop';
 import AuthViews from './components/AuthViews';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { PhotoThemeProvider } from './context/PhotoThemeContext';
 
 import {
   fetchFoods,
@@ -213,7 +214,7 @@ function AuthenticatedWorkspace() {
     }
   };
 
-  // Compute contextual blurred photography backdrop variant
+  // Determine photo category & backdrop variant from current view
   const getBackdropVariant = () => {
     if (!isAuthenticated) return 'auth';
     if (activeView === 'meals') return 'meals';
@@ -231,168 +232,164 @@ function AuthenticatedWorkspace() {
     return 'dashboard';
   };
 
-  if (authLoading || isWorkspaceLoading) {
-    return (
-      <div className="min-h-screen bg-[#0B0F0E] text-[#F3F7F5] relative flex flex-col items-center justify-center space-y-4">
-        <ContextualBackdrop variant="auth" />
-        <div className="relative z-10 flex flex-col items-center space-y-3 glass-card px-8 py-7 rounded-3xl">
-          <Loader2 className="w-10 h-10 text-emerald-400 animate-spin" />
-          <h2 className="text-lg font-bold tracking-tight">Initializing NutriForge...</h2>
-          <p className="text-xs text-[#A3B5AD]">
-            Verifying encrypted session & loading isolated workspace
-          </p>
-        </div>
-      </div>
-    );
-  }
-
-  if (!isAuthenticated) {
-    return (
-      <div className="min-h-screen bg-[#0B0F0E] text-[#F3F7F5] relative flex flex-col">
-        <ContextualBackdrop variant="auth" />
-        <AuthViews />
-      </div>
-    );
-  }
-
   return (
-    <div className="min-h-screen bg-[#0B0F0E] text-[#F3F7F5] relative flex flex-col font-sans selection:bg-emerald-500 selection:text-[#0B0F0E]">
-      <ContextualBackdrop variant={getBackdropVariant()} />
+    <PhotoThemeProvider variant={getBackdropVariant()}>
+      {authLoading || isWorkspaceLoading ? (
+        <div className="min-h-screen bg-[#0B0F0E] text-[#F3F7F5] relative flex flex-col items-center justify-center space-y-4">
+          <ContextualBackdrop />
+          <div className="relative z-10 flex flex-col items-center space-y-3 glass-card px-8 py-7 rounded-3xl">
+            <Loader2 className="w-10 h-10 theme-accent-text animate-spin" />
+            <h2 className="text-lg font-bold tracking-tight">Initializing NutriForge...</h2>
+            <p className="text-xs text-[#D5E2DC]">
+              Verifying encrypted session & loading isolated workspace
+            </p>
+          </div>
+        </div>
+      ) : !isAuthenticated ? (
+        <div className="min-h-screen bg-[#0B0F0E] text-[#F3F7F5] relative flex flex-col">
+          <ContextualBackdrop />
+          <AuthViews />
+        </div>
+      ) : (
+        <div className="min-h-screen bg-[#0B0F0E] text-[#F3F7F5] relative flex flex-col font-sans">
+          <ContextualBackdrop />
 
-      <Header
-        activeView={activeView}
-        setActiveView={setActiveView}
-        profile={profile}
-        sufficiency={planData?.sufficiency}
-        minimumGap={planData?.minimum_gap}
-      />
+          <Header
+            activeView={activeView}
+            setActiveView={setActiveView}
+            profile={profile}
+            sufficiency={planData?.sufficiency}
+            minimumGap={planData?.minimum_gap}
+          />
 
-      {backendError && (
-        <div className="relative z-20 bg-rose-950/80 backdrop-blur-md border-b border-rose-400/35 px-4 py-3 text-center text-xs text-rose-200 flex items-center justify-between gap-3 animate-fade-in">
-          <div className="flex-1 text-center font-medium">⚠️ {backendError}</div>
-          <button
-            type="button"
-            onClick={() => setBackendError(null)}
-            className="text-rose-300 hover:text-white font-black text-sm px-2 cursor-pointer"
-          >
-            ✕
-          </button>
+          {backendError && (
+            <div className="relative z-20 bg-rose-950/85 backdrop-blur-md border-b border-rose-400/35 px-4 py-3 text-center text-xs text-rose-200 flex items-center justify-between gap-3 animate-fade-in">
+              <div className="flex-1 text-center font-medium">⚠️ {backendError}</div>
+              <button
+                type="button"
+                onClick={() => setBackendError(null)}
+                className="text-rose-300 hover:text-white font-black text-sm px-2 cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+          )}
+
+          <main className="relative z-10 flex-1 pb-16">
+            {activeView === 'wizard' && (
+              <OnboardingWizard
+                profile={profile}
+                setProfile={setProfile}
+                pantry={pantry}
+                setPantry={setPantry}
+                foods={foods}
+                onGeneratePlan={handleGeneratePlan}
+                isGenerating={isGenerating}
+                onStepChange={setWizardStep}
+              />
+            )}
+
+            {activeView === 'dashboard' && planData && (
+              <DashboardView
+                biometrics={planData.biometrics}
+                planSummary={planData.meal_plan?.[0]?.summary}
+                goal={profile.goal}
+                onNavigateToMeals={() => setActiveView('meals')}
+              />
+            )}
+
+            {activeView === 'dashboard' && !planData && (
+              <div className="max-w-2xl mx-auto py-16 px-4 text-center">
+                <div className="glass-card rounded-3xl p-8 space-y-4">
+                  <h2 className="text-xl font-extrabold text-[#F3F7F5]">Complete Your Setup</h2>
+                  <p className="text-xs text-[#D5E2DC]">
+                    Finish setting up your biometrics and pantry inventory to generate your deterministic plan.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setActiveView('wizard')}
+                    className="px-6 py-3 rounded-2xl theme-accent-bg font-extrabold text-xs"
+                  >
+                    Open Biometrics & Pantry Setup
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {activeView === 'meals' && planData && (
+              <MealPlanView
+                mealPlan={planData.meal_plan}
+                setMealPlan={(updated) => setPlanData((prev) => ({ ...prev, meal_plan: updated }))}
+                sufficiency={planData.sufficiency}
+                minimumGap={planData.minimum_gap}
+                extraBudget={planData.extra_budget}
+                onExtraBudgetChange={handleExtraBudgetChange}
+                onRefreshPlan={handleRefreshPlan}
+                targetCalories={planData.biometrics?.target_calories || 2000}
+                targetProtein={planData.biometrics?.protein_target_g || 100}
+                foods={foods}
+              />
+            )}
+
+            {activeView === 'meals' && !planData && (
+              <div className="max-w-2xl mx-auto py-16 px-4 text-center">
+                <div className="glass-card rounded-3xl p-8 space-y-4">
+                  <h2 className="text-xl font-extrabold text-[#F3F7F5]">No Meal Plan Yet</h2>
+                  <p className="text-xs text-[#D5E2DC]">
+                    Generate your deterministic meal timetable from your pantry stock first.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setActiveView('wizard')}
+                    className="px-6 py-3 rounded-2xl theme-accent-bg font-extrabold text-xs"
+                  >
+                    Go to Setup Wizard
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {activeView === 'workouts' && planData && (
+              <WorkoutView
+                workoutPlan={planData.workout_plan}
+                setWorkoutPlan={(updated) =>
+                  setPlanData((prev) => ({ ...prev, workout_plan: updated }))
+                }
+                profile={profile}
+                setProfile={setProfile}
+                pantry={pantry}
+                extraBudget={planData.extra_budget}
+              />
+            )}
+
+            {activeView === 'workouts' && !planData && (
+              <div className="max-w-2xl mx-auto py-16 px-4 text-center">
+                <div className="glass-card rounded-3xl p-8 space-y-4">
+                  <h2 className="text-xl font-extrabold text-[#F3F7F5]">No Workout Plan Yet</h2>
+                  <p className="text-xs text-[#D5E2DC]">
+                    Complete Step 3 in the setup wizard to generate your Gym or Home split.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setActiveView('wizard')}
+                    className="px-6 py-3 rounded-2xl theme-accent-bg font-extrabold text-xs"
+                  >
+                    Go to Setup Wizard
+                  </button>
+                </div>
+              </div>
+            )}
+          </main>
+
+          <footer className="relative z-10 theme-header py-5 text-center text-xs text-[#D5E2DC]">
+            <div className="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-2">
+              <span>⚡ NutriForge — Isolated Multi-User Pantry, Budget-Gap & Physique Planner</span>
+              <span>Zero AI Hallucinations • 100% Mathematical Rigor (4P + 4C + 9F == kcal)</span>
+            </div>
+          </footer>
         </div>
       )}
-
-      <main className="relative z-10 flex-1 pb-16">
-        {activeView === 'wizard' && (
-          <OnboardingWizard
-            profile={profile}
-            setProfile={setProfile}
-            pantry={pantry}
-            setPantry={setPantry}
-            foods={foods}
-            onGeneratePlan={handleGeneratePlan}
-            isGenerating={isGenerating}
-            onStepChange={setWizardStep}
-          />
-        )}
-
-        {activeView === 'dashboard' && planData && (
-          <DashboardView
-            biometrics={planData.biometrics}
-            planSummary={planData.meal_plan?.[0]?.summary}
-            goal={profile.goal}
-            onNavigateToMeals={() => setActiveView('meals')}
-          />
-        )}
-
-        {activeView === 'dashboard' && !planData && (
-          <div className="max-w-2xl mx-auto py-16 px-4 text-center">
-            <div className="glass-card rounded-3xl p-8 space-y-4">
-              <h2 className="text-xl font-extrabold text-[#F3F7F5]">Complete Your Setup</h2>
-              <p className="text-xs text-[#A3B5AD]">
-                Finish setting up your biometrics and pantry inventory to generate your deterministic plan.
-              </p>
-              <button
-                type="button"
-                onClick={() => setActiveView('wizard')}
-                className="px-6 py-3 rounded-2xl bg-gradient-to-r from-emerald-500 to-emerald-400 text-[#0B0F0E] font-extrabold text-xs shadow-emerald-glow"
-              >
-                Open Biometrics & Pantry Setup
-              </button>
-            </div>
-          </div>
-        )}
-
-        {activeView === 'meals' && planData && (
-          <MealPlanView
-            mealPlan={planData.meal_plan}
-            setMealPlan={(updated) => setPlanData((prev) => ({ ...prev, meal_plan: updated }))}
-            sufficiency={planData.sufficiency}
-            minimumGap={planData.minimum_gap}
-            extraBudget={planData.extra_budget}
-            onExtraBudgetChange={handleExtraBudgetChange}
-            onRefreshPlan={handleRefreshPlan}
-            targetCalories={planData.biometrics?.target_calories || 2000}
-            targetProtein={planData.biometrics?.protein_target_g || 100}
-            foods={foods}
-          />
-        )}
-
-        {activeView === 'meals' && !planData && (
-          <div className="max-w-2xl mx-auto py-16 px-4 text-center">
-            <div className="glass-card rounded-3xl p-8 space-y-4">
-              <h2 className="text-xl font-extrabold text-[#F3F7F5]">No Meal Plan Yet</h2>
-              <p className="text-xs text-[#A3B5AD]">
-                Generate your deterministic meal timetable from your pantry stock first.
-              </p>
-              <button
-                type="button"
-                onClick={() => setActiveView('wizard')}
-                className="px-6 py-3 rounded-2xl bg-gradient-to-r from-emerald-500 to-emerald-400 text-[#0B0F0E] font-extrabold text-xs shadow-emerald-glow"
-              >
-                Go to Setup Wizard
-              </button>
-            </div>
-          </div>
-        )}
-
-        {activeView === 'workouts' && planData && (
-          <WorkoutView
-            workoutPlan={planData.workout_plan}
-            setWorkoutPlan={(updated) =>
-              setPlanData((prev) => ({ ...prev, workout_plan: updated }))
-            }
-            profile={profile}
-            setProfile={setProfile}
-            pantry={pantry}
-            extraBudget={planData.extra_budget}
-          />
-        )}
-
-        {activeView === 'workouts' && !planData && (
-          <div className="max-w-2xl mx-auto py-16 px-4 text-center">
-            <div className="glass-card rounded-3xl p-8 space-y-4">
-              <h2 className="text-xl font-extrabold text-[#F3F7F5]">No Workout Plan Yet</h2>
-              <p className="text-xs text-[#A3B5AD]">
-                Complete Step 3 in the setup wizard to generate your Gym or Home split.
-              </p>
-              <button
-                type="button"
-                onClick={() => setActiveView('wizard')}
-                className="px-6 py-3 rounded-2xl bg-gradient-to-r from-orange-500 to-orange-600 text-white font-extrabold text-xs shadow-copper-glow"
-              >
-                Go to Setup Wizard
-              </button>
-            </div>
-          </div>
-        )}
-      </main>
-
-      <footer className="relative z-10 border-t border-white/10 bg-[#0B0F0E]/75 backdrop-blur-xl py-5 text-center text-xs text-[#A3B5AD]">
-        <div className="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-2">
-          <span>⚡ NutriForge — Isolated Multi-User Pantry, Budget-Gap & Physique Planner</span>
-          <span>Zero AI Hallucinations • 100% Mathematical Rigor (4P + 4C + 9F == kcal)</span>
-        </div>
-      </footer>
-    </div>
+    </PhotoThemeProvider>
   );
 }
 

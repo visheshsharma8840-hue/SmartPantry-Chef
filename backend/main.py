@@ -12,7 +12,7 @@ from zoneinfo import ZoneInfo
 
 from dotenv import load_dotenv
 from fastapi import FastAPI, Depends, HTTPException, Header, Request, Response, status
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, FileResponse
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field, EmailStr, field_validator
 from sqlalchemy.orm import Session
@@ -367,6 +367,43 @@ def get_exercises(environment: Optional[str] = None):
     if environment:
         return [ex for ex in EXERCISES_LIST if ex["environment"] == environment]
     return EXERCISES_LIST
+
+
+PHOTOS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "photos")
+ALLOWED_IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".webp", ".avif", ".gif"}
+
+
+@app.get("/api/photos")
+def list_background_photos():
+    """Lists categorized background photos stored in backend/photos."""
+    food_photos = []
+    gym_photos = []
+    if os.path.isdir(PHOTOS_DIR):
+        for fname in sorted(os.listdir(PHOTOS_DIR)):
+            ext = os.path.splitext(fname)[1].lower()
+            if ext not in ALLOWED_IMAGE_EXTS:
+                continue
+            item = {"filename": fname, "url": f"/api/photos/{fname}"}
+            if fname.lower().startswith("gym"):
+                gym_photos.append(item)
+            else:
+                food_photos.append(item)
+    return {"food": food_photos, "gym": gym_photos}
+
+
+@app.get("/api/photos/{filename}")
+def get_background_photo(filename: str):
+    """Safely serves an image file from backend/photos without directory traversal."""
+    if "/" in filename or "\\" in filename or ".." in filename:
+        raise HTTPException(status_code=400, detail="Invalid filename")
+    ext = os.path.splitext(filename)[1].lower()
+    if ext not in ALLOWED_IMAGE_EXTS:
+        raise HTTPException(status_code=404, detail="Unsupported image format")
+    target_path = os.path.realpath(os.path.join(PHOTOS_DIR, filename))
+    photos_root = os.path.realpath(PHOTOS_DIR)
+    if not target_path.startswith(photos_root + os.sep) or not os.path.isfile(target_path):
+        raise HTTPException(status_code=404, detail="Photo not found")
+    return FileResponse(target_path)
 
 
 # --- AUTHENTICATION & BREVO OTP ENDPOINTS ---

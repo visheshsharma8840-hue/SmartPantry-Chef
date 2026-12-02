@@ -20,6 +20,7 @@ import {
   CartesianGrid,
 } from 'recharts';
 import { logWeight, fetchWeightLogs, deleteWeightLog } from '../services/api';
+import { usePhotoTheme } from '../context/PhotoThemeContext';
 
 export default function DashboardView({
   biometrics,
@@ -27,11 +28,15 @@ export default function DashboardView({
   goal,
   onNavigateToMeals,
 }) {
+  const { activePalette } = usePhotoTheme();
   const [weightLogs, setWeightLogs] = useState([]);
   const [newWeight, setNewWeight] = useState('');
   const [newNotes, setNewNotes] = useState('');
   const [stallAlert, setStallAlert] = useState(null);
   const [isLogging, setIsLogging] = useState(false);
+
+  const primaryStroke = activePalette?.hex || '#EA8044';
+  const softStroke = activePalette?.softHex || '#FDBA74';
 
   useEffect(() => {
     loadWeightLogs();
@@ -79,7 +84,6 @@ export default function DashboardView({
     }
   };
 
-  // Recharts: Combined chronological timeline of projected target + actual check-ins
   const chartData = useMemo(() => {
     const map = new Map();
 
@@ -133,16 +137,12 @@ export default function DashboardView({
 
   const targetCals = biometrics.target_calories;
   const plannedCals = planSummary?.calories || targetCals;
-
   const targetP = biometrics.protein_target_g;
   const plannedP = planSummary?.protein_g || targetP;
-
   const targetC = biometrics.carbs_target_g;
   const plannedC = planSummary?.carbs_g || targetC;
-
   const targetF = biometrics.fats_target_g;
   const plannedF = planSummary?.fats_g || targetF;
-
   const plannedFiber = planSummary?.fiber_g || 28.0;
 
   const getHonestPercentage = (actual, target) => {
@@ -164,14 +164,14 @@ export default function DashboardView({
 
   return (
     <div className="relative z-10 max-w-7xl mx-auto py-8 px-4 sm:px-6 space-y-8 animate-fade-in">
-      {/* Top Banner: Physique Roadmap Status */}
-      <div className="glass-card rounded-3xl p-6 sm:p-8 flex flex-col md:flex-row md:items-center justify-between gap-6 border border-white/12 hover:border-emerald-400/35 transition-all">
+      {/* Top Banner */}
+      <div className="glass-card rounded-3xl p-6 sm:p-8 flex flex-col md:flex-row md:items-center justify-between gap-6">
         <div className="space-y-2">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="px-3 py-1 rounded-full text-xs font-black uppercase tracking-wider bg-emerald-500/15 text-emerald-300 border border-emerald-400/30">
+            <span className="px-3 py-1 rounded-full text-xs font-black uppercase tracking-wider theme-accent-badge">
               Active Strategy: {goal?.replace('_', ' ')}
             </span>
-            <span className="text-xs text-[#A3B5AD] font-medium">
+            <span className="text-xs text-[#D5E2DC] font-medium">
               BMR Formula:{' '}
               <strong className="text-[#F3F7F5] capitalize">
                 {biometrics.bmr_formula?.replace('_', ' ')}
@@ -181,214 +181,129 @@ export default function DashboardView({
 
           <h2 className="text-2xl sm:text-3xl font-black text-[#F3F7F5]">
             Daily Target:{' '}
-            <span className="text-emerald-400 font-mono-num">{targetCals} kcal</span>
+            <span className="theme-accent-text font-mono-num">{targetCals} kcal</span>
           </h2>
-          <p className="text-xs sm:text-sm text-[#A3B5AD] max-w-2xl leading-relaxed">
+          <p className="text-xs sm:text-sm text-[#D5E2DC] max-w-2xl leading-relaxed">
             Calculated from BMR ({biometrics.bmr} kcal) × Activity Multiplier → TDEE ({biometrics.tdee} kcal), calibrated over ~{biometrics.estimated_weeks} weeks.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
-          <button
-            onClick={onNavigateToMeals}
-            className="px-5 py-3 bg-gradient-to-r from-emerald-500 to-emerald-400 hover:from-emerald-400 hover:to-emerald-300 text-[#0B0F0E] font-extrabold text-xs rounded-2xl shadow-emerald-glow transition-all flex items-center gap-2 hover:-translate-y-0.5"
-          >
-            <span>View 7-Day Meal Timetable ↗</span>
-          </button>
-        </div>
+        <button
+          onClick={onNavigateToMeals}
+          className="px-5 py-3 theme-accent-bg font-extrabold text-xs rounded-2xl flex items-center gap-2 hover:-translate-y-0.5 self-start md:self-center"
+        >
+          <span>View 7-Day Meal Timetable ↗</span>
+        </button>
       </div>
 
       {/* 4 Biometrics Metric Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="glass-card rounded-2xl p-5 space-y-1 hover:-translate-y-0.5 hover:border-emerald-400/35 transition-all">
-          <span className="text-[11px] font-bold uppercase tracking-wider text-[#A3B5AD]">
-            Basal Metabolic Rate
-          </span>
-          <div className="text-2xl font-black text-[#F3F7F5] font-mono-num">
-            {biometrics.bmr} <span className="text-xs font-normal text-[#A3B5AD]">kcal/day</span>
-          </div>
-          <p className="text-[11px] text-[#A3B5AD]/80">Resting cellular baseline</p>
-        </div>
-
-        <div className="glass-card rounded-2xl p-5 space-y-1 hover:-translate-y-0.5 hover:border-orange-400/35 transition-all">
-          <span className="text-[11px] font-bold uppercase tracking-wider text-[#A3B5AD]">
-            Total Expenditure (TDEE)
-          </span>
-          <div className="text-2xl font-black text-orange-400 font-mono-num">
-            {biometrics.tdee} <span className="text-xs font-normal text-[#A3B5AD]">kcal/day</span>
-          </div>
-          <p className="text-[11px] text-[#A3B5AD]/80">Maintenance energy burn</p>
-        </div>
-
-        <div className="glass-card rounded-2xl p-5 space-y-1 hover:-translate-y-0.5 hover:border-emerald-400/35 transition-all">
-          <span className="text-[11px] font-bold uppercase tracking-wider text-[#A3B5AD]">
-            Lean Body Mass (LBM)
-          </span>
-          <div className="text-2xl font-black text-emerald-400 font-mono-num">
-            {biometrics.lbm_kg ? `${biometrics.lbm_kg} kg` : 'Standard Est.'}
-          </div>
-          <p className="text-[11px] text-[#A3B5AD]/80">
-            {biometrics.body_fat_pct ? `${biometrics.body_fat_pct}% Body Fat` : 'Body fat not specified'}
-          </p>
-        </div>
-
-        <div className="glass-card rounded-2xl p-5 space-y-1 hover:-translate-y-0.5 hover:border-emerald-400/35 transition-all">
-          <span className="text-[11px] font-bold uppercase tracking-wider text-[#A3B5AD]">
-            Skeletal Muscle Mass
-          </span>
-          <div className="text-2xl font-black text-emerald-300 font-mono-num">
-            {biometrics.smm_kg ? `${biometrics.smm_kg} kg` : 'Standard Est.'}
-          </div>
-          <p className="text-[11px] text-[#A3B5AD]/80">
-            {biometrics.skeletal_muscle_pct
+        {[
+          { label: 'Basal Metabolic Rate', val: `${biometrics.bmr}`, unit: 'kcal/day', sub: 'Resting cellular baseline' },
+          { label: 'Total Expenditure (TDEE)', val: `${biometrics.tdee}`, unit: 'kcal/day', sub: 'Maintenance energy burn', accent: true },
+          {
+            label: 'Lean Body Mass (LBM)',
+            val: biometrics.lbm_kg ? `${biometrics.lbm_kg} kg` : 'Standard Est.',
+            unit: '',
+            sub: biometrics.body_fat_pct ? `${biometrics.body_fat_pct}% Body Fat` : 'Body fat not specified',
+          },
+          {
+            label: 'Skeletal Muscle Mass',
+            val: biometrics.smm_kg ? `${biometrics.smm_kg} kg` : 'Standard Est.',
+            unit: '',
+            sub: biometrics.skeletal_muscle_pct
               ? `${biometrics.skeletal_muscle_pct}% of total weight`
-              : 'Estimated from LBM'}
-          </p>
-        </div>
+              : 'Estimated from LBM',
+          },
+        ].map((card) => (
+          <div key={card.label} className="glass-card rounded-2xl p-5 space-y-1 hover:-translate-y-0.5">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-[#D5E2DC]">
+              {card.label}
+            </span>
+            <div
+              className={`text-2xl font-black font-mono-num ${
+                card.accent ? 'theme-accent-text' : 'text-[#F3F7F5]'
+              }`}
+            >
+              {card.val}{' '}
+              {card.unit && <span className="text-xs font-normal text-[#A3B5AD]">{card.unit}</span>}
+            </div>
+            <p className="text-[11px] text-[#A3B5AD]">{card.sub}</p>
+          </div>
+        ))}
       </div>
 
-      {/* Macro Tracking & Honest Target Display Cards */}
+      {/* Macro Tracking Cards */}
       <div className="space-y-4">
         <div className="flex items-center justify-between">
           <h3 className="text-base font-extrabold text-[#F3F7F5] flex items-center gap-2">
-            <Target className="w-5 h-5 text-emerald-400" /> Daily Macro Breakdown & Honest Compliance
+            <Target className="w-5 h-5 theme-accent-text" /> Daily Macro Breakdown & Honest Compliance
           </h3>
-          <span className="text-xs text-[#A3B5AD] font-medium hidden sm:inline">
+          <span className="text-xs text-[#D5E2DC] font-medium hidden sm:inline">
             Identity: Calories = 4P + 4C + 9F
           </span>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {/* Calories Card */}
-          <div className="glass-card rounded-2xl p-5 space-y-3 hover:-translate-y-0.5 hover:border-orange-400/35 transition-all">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-bold uppercase tracking-wider text-[#F3F7F5]">Calories</span>
-              <span
-                className={`text-[11px] font-bold px-2 py-0.5 rounded-lg border ${
-                  calPct > 105
-                    ? 'bg-orange-950/60 text-orange-300 border-orange-400/30'
-                    : 'bg-emerald-950/60 text-emerald-300 border-emerald-400/30'
-                }`}
-              >
-                {calPct}% ({formatHonestDelta(plannedCals, targetCals, 'kcal')})
-              </span>
-            </div>
+          {[
+            { name: 'Calories', planned: plannedCals, target: targetCals, pct: calPct, unit: 'kcal' },
+            { name: 'Protein', planned: `${plannedP}g`, target: `${targetP}g`, pct: pPct, unit: 'g', rawPlanned: plannedP, rawTarget: targetP },
+            { name: 'Carbs', planned: `${plannedC}g`, target: `${targetC}g`, pct: cPct, unit: 'g', rawPlanned: plannedC, rawTarget: targetC },
+            { name: 'Fats', planned: `${plannedF}g`, target: `${targetF}g`, pct: fPct, unit: 'g', rawPlanned: plannedF, rawTarget: targetF },
+          ].map((m) => (
+            <div key={m.name} className="glass-card rounded-2xl p-5 space-y-3 hover:-translate-y-0.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-bold uppercase tracking-wider theme-accent-text">
+                  {m.name}
+                </span>
+                <span className="text-[11px] font-bold px-2 py-0.5 rounded-lg theme-accent-badge">
+                  {m.pct}% ({formatHonestDelta(m.rawPlanned ?? plannedCals, m.rawTarget ?? targetCals, m.unit)})
+                </span>
+              </div>
 
-            <div className="flex items-baseline justify-between font-mono-num">
-              <span className="text-2xl font-black text-[#F3F7F5]">{plannedCals}</span>
-              <span className="text-xs text-[#A3B5AD]">/ {targetCals} kcal</span>
-            </div>
+              <div className="flex items-baseline justify-between font-mono-num">
+                <span className="text-2xl font-black text-[#F3F7F5]">{m.planned}</span>
+                <span className="text-xs text-[#D5E2DC]">/ {m.target}</span>
+              </div>
 
-            <div className="w-full bg-white/10 rounded-full h-2 overflow-hidden">
-              <div
-                className="bg-gradient-to-r from-orange-500 to-orange-400 h-2 rounded-full transition-all duration-500"
-                style={{ width: `${Math.min(100, calPct)}%` }}
-              ></div>
+              <div className="w-full bg-white/10 rounded-full h-2 overflow-hidden">
+                <div
+                  className="h-2 rounded-full transition-all duration-500 theme-accent-bg"
+                  style={{ width: `${Math.min(100, m.pct)}%` }}
+                ></div>
+              </div>
             </div>
-          </div>
-
-          {/* Protein Card */}
-          <div className="glass-card rounded-2xl p-5 space-y-3 hover:-translate-y-0.5 hover:border-emerald-400/35 transition-all">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-bold uppercase tracking-wider text-emerald-400">Protein</span>
-              <span
-                className={`text-[11px] font-bold px-2 py-0.5 rounded-lg border ${
-                  pPct >= 100
-                    ? 'bg-emerald-950/60 text-emerald-300 border-emerald-400/30'
-                    : 'bg-rose-950/60 text-rose-300 border-rose-400/30'
-                }`}
-              >
-                {pPct}% ({formatHonestDelta(plannedP, targetP, 'g')})
-              </span>
-            </div>
-
-            <div className="flex items-baseline justify-between font-mono-num">
-              <span className="text-2xl font-black text-[#F3F7F5]">{plannedP}g</span>
-              <span className="text-xs text-[#A3B5AD]">/ {targetP}g</span>
-            </div>
-
-            <div className="w-full bg-white/10 rounded-full h-2 overflow-hidden">
-              <div
-                className="bg-gradient-to-r from-emerald-500 to-emerald-400 h-2 rounded-full transition-all duration-500"
-                style={{ width: `${Math.min(100, pPct)}%` }}
-              ></div>
-            </div>
-          </div>
-
-          {/* Carbs Card */}
-          <div className="glass-card rounded-2xl p-5 space-y-3 hover:-translate-y-0.5 hover:border-emerald-400/35 transition-all">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-bold uppercase tracking-wider text-teal-300">Carbs</span>
-              <span className="text-[11px] font-bold px-2 py-0.5 rounded-lg bg-teal-950/60 text-teal-300 border border-teal-400/30">
-                {cPct}% ({formatHonestDelta(plannedC, targetC, 'g')})
-              </span>
-            </div>
-
-            <div className="flex items-baseline justify-between font-mono-num">
-              <span className="text-2xl font-black text-[#F3F7F5]">{plannedC}g</span>
-              <span className="text-xs text-[#A3B5AD]">/ {targetC}g</span>
-            </div>
-
-            <div className="w-full bg-white/10 rounded-full h-2 overflow-hidden">
-              <div
-                className="bg-gradient-to-r from-teal-500 to-emerald-300 h-2 rounded-full transition-all duration-500"
-                style={{ width: `${Math.min(100, cPct)}%` }}
-              ></div>
-            </div>
-          </div>
-
-          {/* Fats Card */}
-          <div className="glass-card rounded-2xl p-5 space-y-3 hover:-translate-y-0.5 hover:border-orange-400/35 transition-all">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-bold uppercase tracking-wider text-orange-300">Fats</span>
-              <span className="text-[11px] font-bold px-2 py-0.5 rounded-lg bg-orange-950/60 text-orange-300 border border-orange-400/30">
-                {fPct}% ({formatHonestDelta(plannedF, targetF, 'g')})
-              </span>
-            </div>
-
-            <div className="flex items-baseline justify-between font-mono-num">
-              <span className="text-2xl font-black text-[#F3F7F5]">{plannedF}g</span>
-              <span className="text-xs text-[#A3B5AD]">/ {targetF}g</span>
-            </div>
-
-            <div className="w-full bg-white/10 rounded-full h-2 overflow-hidden">
-              <div
-                className="bg-gradient-to-r from-orange-500 to-orange-300 h-2 rounded-full transition-all duration-500"
-                style={{ width: `${Math.min(100, fPct)}%` }}
-              ></div>
-            </div>
-          </div>
+          ))}
         </div>
 
-        {/* Micronutrient & Produce Tracker */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 glass-card p-4 rounded-2xl">
           <div className="flex items-center gap-3">
-            <div className="p-2.5 rounded-xl bg-emerald-500/15 text-emerald-400 border border-emerald-400/25">
+            <div className="p-2.5 rounded-xl theme-accent-badge">
               <Carrot className="w-5 h-5" />
             </div>
             <div>
               <span className="text-xs font-bold text-[#F3F7F5]">Vegetable Intake</span>
-              <p className="text-xs text-[#A3B5AD]">~200g / day (1.4 kg weekly target)</p>
+              <p className="text-xs text-[#D5E2DC]">~200g / day (1.4 kg weekly target)</p>
             </div>
           </div>
 
           <div className="flex items-center gap-3">
-            <div className="p-2.5 rounded-xl bg-orange-500/15 text-orange-400 border border-orange-400/25">
+            <div className="p-2.5 rounded-xl theme-accent-badge">
               <Apple className="w-5 h-5" />
             </div>
             <div>
               <span className="text-xs font-bold text-[#F3F7F5]">Fruit Intake</span>
-              <p className="text-xs text-[#A3B5AD]">1 fresh fruit / day (7 servings weekly)</p>
+              <p className="text-xs text-[#D5E2DC]">1 fresh fruit / day (7 servings weekly)</p>
             </div>
           </div>
 
           <div className="flex items-center gap-3">
-            <div className="p-2.5 rounded-xl bg-emerald-500/15 text-emerald-300 border border-emerald-400/25">
+            <div className="p-2.5 rounded-xl theme-accent-badge">
               <Flame className="w-5 h-5" />
             </div>
             <div>
               <span className="text-xs font-bold text-[#F3F7F5]">Dietary Fiber</span>
-              <p className="text-xs text-emerald-400 font-mono-num">
+              <p className="text-xs theme-accent-text font-mono-num">
                 {plannedFiber}g / day (Healthy Gut Target)
               </p>
             </div>
@@ -396,28 +311,33 @@ export default function DashboardView({
         </div>
       </div>
 
-      {/* Weight Projection Chart & Weight Check-In Widget Grid */}
+      {/* Weight Projection Chart & Check-In */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Recharts Weight Projection Curve & Actual Overlays (7 cols) */}
         <div className="lg:col-span-7 glass-card rounded-3xl p-6 space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
               <h3 className="text-sm font-bold uppercase tracking-wider text-[#F3F7F5] flex items-center gap-2">
-                <TrendingUp className="w-4 h-4 text-emerald-400" /> Projected Weight Curve vs Actuals
+                <TrendingUp className="w-4 h-4 theme-accent-text" /> Projected Weight Curve vs Actuals
               </h3>
-              <p className="text-[11px] text-[#A3B5AD] mt-0.5">
+              <p className="text-[11px] text-[#D5E2DC] mt-0.5">
                 Target: {biometrics.target_weight_kg} kg (~{biometrics.estimated_weeks} weeks)
               </p>
             </div>
 
             <div className="flex items-center gap-3 text-[11px]">
               <div className="flex items-center gap-1.5">
-                <span className="w-3 h-0.5 border-t-2 border-dashed border-orange-400"></span>
-                <span className="text-[#A3B5AD]">Projected Target</span>
+                <span
+                  className="w-3 h-0.5 border-t-2 border-dashed"
+                  style={{ borderColor: softStroke }}
+                ></span>
+                <span className="text-[#D5E2DC]">Projected Target</span>
               </div>
               <div className="flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
-                <span className="text-[#A3B5AD]">Actual Check-In</span>
+                <span
+                  className="w-2.5 h-2.5 rounded-full"
+                  style={{ backgroundColor: primaryStroke }}
+                ></span>
+                <span className="text-[#D5E2DC]">Actual Check-In</span>
               </div>
             </div>
           </div>
@@ -425,11 +345,11 @@ export default function DashboardView({
           <div className="h-64 w-full pt-2">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={chartData} margin={{ top: 10, right: 15, left: -10, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.08)" />
+                <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.10)" />
                 <XAxis
                   dataKey="date"
-                  stroke="#A3B5AD"
-                  tick={{ fontSize: 11, fill: '#A3B5AD' }}
+                  stroke="#D5E2DC"
+                  tick={{ fontSize: 11, fill: '#D5E2DC' }}
                   tickFormatter={(dStr) => {
                     const d = new Date(dStr);
                     if (isNaN(d.getTime())) return dStr;
@@ -437,20 +357,20 @@ export default function DashboardView({
                   }}
                 />
                 <YAxis
-                  stroke="#A3B5AD"
+                  stroke="#D5E2DC"
                   domain={yDomain}
                   unit="kg"
-                  tick={{ fontSize: 11, fill: '#A3B5AD' }}
+                  tick={{ fontSize: 11, fill: '#D5E2DC' }}
                 />
                 <Tooltip
                   contentStyle={{
-                    backgroundColor: 'rgba(16, 22, 20, 0.92)',
-                    backdropFilter: 'blur(12px)',
-                    borderColor: 'rgba(255, 255, 255, 0.14)',
+                    backgroundColor: `rgba(${activePalette?.surfaceRgb || '16, 22, 20'}, 0.92)`,
+                    backdropFilter: 'blur(14px)',
+                    borderColor: `rgba(${activePalette?.accentRgb || '234, 128, 68'}, 0.45)`,
                     borderRadius: '14px',
                     color: '#F3F7F5',
                     fontSize: '12px',
-                    boxShadow: '0 12px 32px rgba(0,0,0,0.5)',
+                    boxShadow: '0 12px 32px rgba(0,0,0,0.55)',
                   }}
                   labelFormatter={(dStr) => {
                     const d = new Date(dStr);
@@ -471,10 +391,10 @@ export default function DashboardView({
                   type="monotone"
                   dataKey="projected_weight_kg"
                   name="projected_weight_kg"
-                  stroke="#F97316"
+                  stroke={softStroke}
                   strokeWidth={2.5}
                   strokeDasharray="4 4"
-                  dot={{ r: 3, fill: '#F97316' }}
+                  dot={{ r: 3, fill: softStroke }}
                   activeDot={{ r: 5 }}
                   connectNulls={true}
                 />
@@ -482,9 +402,9 @@ export default function DashboardView({
                   type="monotone"
                   dataKey="actual_weight_kg"
                   name="actual_weight_kg"
-                  stroke="#34D399"
+                  stroke={primaryStroke}
                   strokeWidth={3}
-                  dot={{ r: 5, fill: '#34D399', strokeWidth: 2, stroke: '#0B0F0E' }}
+                  dot={{ r: 5, fill: primaryStroke, strokeWidth: 2, stroke: '#0B0F0E' }}
                   activeDot={{ r: 7 }}
                   connectNulls={true}
                 />
@@ -493,20 +413,20 @@ export default function DashboardView({
           </div>
         </div>
 
-        {/* Weekly Weight Check-In & Stall Adjuster Widget (5 cols) */}
+        {/* Weekly Weight Check-In */}
         <div className="lg:col-span-5 glass-card rounded-3xl p-6 space-y-4">
           <div>
             <h3 className="text-sm font-bold uppercase tracking-wider text-[#F3F7F5] flex items-center gap-2">
-              <Scale className="w-4 h-4 text-emerald-400" /> Weekly Weight Check-In
+              <Scale className="w-4 h-4 theme-accent-text" /> Weekly Weight Check-In
             </h3>
-            <p className="text-xs text-[#A3B5AD] mt-1">
+            <p className="text-xs text-[#D5E2DC] mt-1">
               Log your weigh-in. If weight stalls for 2 consecutive check-ins, NutriForge auto-recalibrates ±150 kcal.
             </p>
           </div>
 
           {stallAlert && (
-            <div className="p-3.5 bg-orange-950/60 border border-orange-400/40 rounded-2xl text-xs space-y-1 text-orange-200">
-              <div className="flex items-center gap-1.5 font-bold text-orange-400">
+            <div className="p-3.5 theme-accent-badge rounded-2xl text-xs space-y-1">
+              <div className="flex items-center gap-1.5 font-bold">
                 <AlertCircle className="w-4 h-4" /> Plateau Detected!
               </div>
               <p className="text-[11px] leading-relaxed">{stallAlert.message}</p>
@@ -523,7 +443,7 @@ export default function DashboardView({
                 placeholder="Weight (kg)"
                 value={newWeight}
                 onChange={(e) => setNewWeight(e.target.value)}
-                className="px-3.5 py-2.5 bg-[#0B0F0E]/75 border border-white/12 rounded-xl text-xs font-semibold text-[#F3F7F5] focus:outline-none focus:border-emerald-400"
+                className="px-3.5 py-2.5 theme-input rounded-xl text-xs font-semibold"
                 required
               />
               <input
@@ -531,23 +451,23 @@ export default function DashboardView({
                 placeholder="Notes (e.g. Week 1)"
                 value={newNotes}
                 onChange={(e) => setNewNotes(e.target.value)}
-                className="px-3.5 py-2.5 bg-[#0B0F0E]/75 border border-white/12 rounded-xl text-xs text-[#F3F7F5] focus:outline-none focus:border-emerald-400"
+                className="px-3.5 py-2.5 theme-input rounded-xl text-xs"
               />
             </div>
 
             <button
               type="submit"
               disabled={isLogging || !newWeight}
-              className="w-full py-2.5 bg-gradient-to-r from-emerald-500 to-emerald-400 hover:from-emerald-400 hover:to-emerald-300 text-[#0B0F0E] font-extrabold text-xs rounded-xl shadow-emerald-glow transition-all flex items-center justify-center gap-1.5 disabled:opacity-50"
+              className="w-full py-2.5 theme-accent-bg font-extrabold text-xs rounded-xl flex items-center justify-center gap-1.5 disabled:opacity-50"
             >
               <Plus className="w-4 h-4" />
               <span>{isLogging ? 'Recording...' : 'Record Check-In'}</span>
             </button>
           </form>
 
-          <div className="space-y-2 pt-2 border-t border-white/10 max-h-52 overflow-y-auto">
+          <div className="space-y-2 pt-2 border-t border-white/15 max-h-52 overflow-y-auto">
             {weightLogs.length === 0 ? (
-              <p className="text-xs text-[#A3B5AD]/70 text-center py-4">
+              <p className="text-xs text-[#D5E2DC]/75 text-center py-4">
                 No weekly check-ins logged yet. Log your first morning weight above.
               </p>
             ) : (
@@ -560,21 +480,21 @@ export default function DashboardView({
                     className="flex items-center justify-between text-xs px-3.5 py-2.5 glass-subcard rounded-xl group"
                   >
                     <div>
-                      <span className="font-mono-num text-emerald-400 font-bold text-sm">
+                      <span className="font-mono-num theme-accent-text font-bold text-sm">
                         {l.weight_kg} kg
                       </span>
                       {l.notes && (
-                        <span className="text-[11px] text-[#A3B5AD] ml-2">({l.notes})</span>
+                        <span className="text-[11px] text-[#D5E2DC] ml-2">({l.notes})</span>
                       )}
                     </div>
                     <div className="flex items-center gap-2.5">
-                      <span className="text-[10px] text-[#A3B5AD] font-mono-num">
+                      <span className="text-[10px] text-[#D5E2DC] font-mono-num">
                         {l.date || l.logged_at}
                       </span>
                       <button
                         type="button"
                         onClick={() => handleDeleteCheckIn(l.id)}
-                        className="text-[#A3B5AD]/60 hover:text-rose-400 p-1 transition-colors"
+                        className="text-[#A3B5AD] hover:text-rose-400 p-1 transition-colors"
                         title="Delete check-in"
                       >
                         <Trash2 className="w-3.5 h-3.5" />

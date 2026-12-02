@@ -31,7 +31,7 @@ export default function WorkoutView({
     };
   }, []);
 
-  if (!workoutPlan || !workoutPlan.schedule) return null;
+  if (!workoutPlan || !Array.isArray(workoutPlan.schedule)) return null;
 
   const currentEnv = workoutPlan.environment || profile.workout_environment;
 
@@ -132,12 +132,12 @@ export default function WorkoutView({
                 <span>{day.day_name}</span>
               </h3>
               <span className="text-xs text-[#D5E2DC] font-medium">
-                {day.exercises.length} Exercises Scheduled
+                {(day.exercises || []).length} Exercises Scheduled
               </span>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {day.exercises.map((ex, exIdx) => {
+              {(day.exercises || []).map((ex, exIdx) => {
                 const exKey = `d${day.day_num}_e${exIdx}_${ex.id}`;
                 const isCompleted = !!completedExercises[exKey];
 

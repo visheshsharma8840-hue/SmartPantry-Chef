@@ -296,13 +296,11 @@ export function PhotoThemeProvider({ variant = 'dashboard', children }) {
     if (lastVariantRef.current !== variant) {
       lastVariantRef.current = variant;
       const pool = targetCategory === 'gym' ? GYM_PHOTOS : FOOD_PHOTOS;
-      setActivePhoto((prev) => {
-        const next = pickRandomPhoto(pool, prev?.id);
-        setActivePalette(next.palette);
-        return next;
-      });
+      const next = pickRandomPhoto(pool, activePhoto?.id);
+      setActivePhoto(next);
+      setActivePalette(next.palette);
     }
-  }, [variant, targetCategory]);
+  }, [variant, targetCategory, activePhoto?.id]);
 
   // Apply CSS custom properties whenever palette updates
   useEffect(() => {
@@ -314,13 +312,11 @@ export function PhotoThemeProvider({ variant = 'dashboard', children }) {
       const cat = forceCategory || targetCategory;
       const pool =
         cat === 'all' ? ALL_PHOTOS : cat === 'gym' ? GYM_PHOTOS : FOOD_PHOTOS;
-      setActivePhoto((prev) => {
-        const next = pickRandomPhoto(pool, prev?.id);
-        setActivePalette(next.palette);
-        return next;
-      });
+      const next = pickRandomPhoto(pool, activePhoto?.id);
+      setActivePhoto(next);
+      setActivePalette(next.palette);
     },
-    [targetCategory]
+    [targetCategory, activePhoto?.id]
   );
 
   const handleImageLoaded = useCallback(

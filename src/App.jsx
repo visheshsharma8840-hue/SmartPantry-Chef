@@ -113,7 +113,7 @@ function AuthenticatedWorkspace() {
         setProfile(resolvedProfile);
         setPantry(resolvedPantry);
 
-        if (savedPlanRes?.plan) {
+        if (savedPlanRes?.plan && Array.isArray(savedPlanRes.plan.meal_plan)) {
           setPlanData(savedPlanRes.plan);
           if (user.has_profile) {
             setActiveView('dashboard');
@@ -124,7 +124,7 @@ function AuthenticatedWorkspace() {
             pantry: resolvedPantry,
             extra_budget_inr: resolvedProfile.extra_budget_inr || 0.0,
           });
-          if (mounted) {
+          if (mounted && initialPlan && Array.isArray(initialPlan.meal_plan)) {
             setPlanData(initialPlan);
             setActiveView('dashboard');
           }
@@ -193,15 +193,20 @@ function AuthenticatedWorkspace() {
         extra_budget_inr: newVal,
       });
 
-      if (res && res.meal_plan) {
-        setPlanData((prev) => ({
-          ...prev,
-          extra_budget: res.extra_budget,
-          meal_plan: res.meal_plan,
-        }));
+      if (res && Array.isArray(res.meal_plan)) {
+        setPlanData((prev) =>
+          prev
+            ? {
+                ...prev,
+                extra_budget: res.extra_budget,
+                meal_plan: res.meal_plan,
+              }
+            : prev
+        );
       }
     } catch (err) {
       console.error('Budget upgrade failed:', err);
+      setBackendError(err?.message || 'Unable to upgrade budget right now.');
     }
   };
 
@@ -213,9 +218,12 @@ function AuthenticatedWorkspace() {
         pantry,
         extra_budget_inr: profile.extra_budget_inr || 0.0,
       });
-      setPlanData(res);
+      if (res && Array.isArray(res.meal_plan)) {
+        setPlanData(res);
+      }
     } catch (err) {
       console.error('Refresh plan error:', err);
+      setBackendError(err?.message || 'Unable to refresh meal plan right now.');
     } finally {
       setIsGenerating(false);
     }
@@ -349,8 +357,19 @@ function AuthenticatedWorkspace() {
 
             {activeView === 'meals' && planData && (
               <MealPlanView
-                mealPlan={planData.meal_plan}
-                setMealPlan={(updated) => setPlanData((prev) => ({ ...prev, meal_plan: updated }))}
+                mealPlan={Array.isArray(planData.meal_plan) ? planData.meal_plan : []}
+                setMealPlan={(updated) =>
+                  setPlanData((prev) => {
+                    if (!prev) return prev;
+                    const currentMeals = Array.isArray(prev.meal_plan) ? prev.meal_plan : [];
+                    const nextMeals =
+                      typeof updated === 'function' ? updated(currentMeals) : updated;
+                    return {
+                      ...prev,
+                      meal_plan: Array.isArray(nextMeals) ? nextMeals : currentMeals,
+                    };
+                  })
+                }
                 sufficiency={planData.sufficiency}
                 minimumGap={planData.minimum_gap}
                 extraBudget={planData.extra_budget}
@@ -384,7 +403,12 @@ function AuthenticatedWorkspace() {
               <WorkoutView
                 workoutPlan={planData.workout_plan}
                 setWorkoutPlan={(updated) =>
-                  setPlanData((prev) => ({ ...prev, workout_plan: updated }))
+                  setPlanData((prev) => {
+                    if (!prev) return prev;
+                    const nextWorkout =
+                      typeof updated === 'function' ? updated(prev.workout_plan) : updated;
+                    return { ...prev, workout_plan: nextWorkout };
+                  })
                 }
                 profile={profile}
                 setProfile={setProfile}
@@ -424,10 +448,62 @@ function AuthenticatedWorkspace() {
   );
 }
 
+class AppErrorBoundary extends React.Component {
+  constructor(props) {
+    super(props);
+    this.state = { hasError: false, errorMessage: '' };
+  }
+
+  static getDerivedStateFromError(error) {
+    return {
+      hasError: true,
+      errorMessage: error?.message || 'An unexpected UI error occurred.',
+    };
+  }
+
+  componentDidCatch(error, info) {
+    console.error('NutriForge UI ErrorBoundary caught:', error, info);
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="min-h-screen bg-[#0B0F0E] text-[#F3F7F5] flex items-center justify-center p-4">
+          <div className="max-w-md w-full glass-card rounded-3xl p-7 text-center space-y-4">
+            <h2 className="text-xl font-extrabold text-[#F3F7F5]">Something went wrong</h2>
+            <p className="text-xs text-[#D5E2DC] leading-relaxed">
+              {this.state.errorMessage}
+            </p>
+            <div className="flex items-center justify-center gap-3 pt-2">
+              <button
+                type="button"
+                onClick={() => this.setState({ hasError: false, errorMessage: '' })}
+                className="px-5 py-2.5 rounded-2xl theme-accent-bg font-extrabold text-xs"
+              >
+                Recover View
+              </button>
+              <button
+                type="button"
+                onClick={() => window.location.reload()}
+                className="px-4 py-2.5 rounded-2xl glass-subcard text-xs font-bold text-[#D5E2DC] hover:text-white"
+              >
+                Reload Page
+              </button>
+            </div>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
 export default function App() {
   return (
-    <AuthProvider>
-      <AuthenticatedWorkspace />
-    </AuthProvider>
+    <AppErrorBoundary>
+      <AuthProvider>
+        <AuthenticatedWorkspace />
+      </AuthProvider>
+    </AppErrorBoundary>
   );
 }

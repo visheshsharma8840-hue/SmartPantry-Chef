@@ -171,10 +171,13 @@ export default function OnboardingWizard({
     { id: 'dairy_fat', label: '🥛 Dairy, Fats & Basics' },
   ];
 
-  const filteredFoods = foods.filter((f) => {
+  const safeFoods = Array.isArray(foods) ? foods : [];
+  const safePantry = pantry && typeof pantry === 'object' ? pantry : {};
+
+  const filteredFoods = safeFoods.filter((f) => {
     const matchDiet = isFoodCompliantWithDiet(f, profile.diet_type);
     const matchCat = selectedCategory === 'all' || f.category === selectedCategory;
-    const matchSearch = f.name.toLowerCase().includes(searchQuery.toLowerCase());
+    const matchSearch = (f.name || '').toLowerCase().includes(searchQuery.toLowerCase());
     return matchDiet && matchCat && matchSearch;
   });
 
@@ -620,8 +623,8 @@ export default function OnboardingWizard({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 max-h-[500px] overflow-y-auto pr-1">
             {filteredFoods.map((food) => {
-              const currentQty = pantry[food.id] || '';
-              const hasQty = !!pantry[food.id];
+              const currentQty = safePantry[food.id] || '';
+              const hasQty = !!safePantry[food.id];
 
               return (
                 <div
@@ -666,7 +669,7 @@ export default function OnboardingWizard({
           <div className="flex items-center justify-between text-xs text-[#D5E2DC] pt-2 border-t border-white/15">
             <span>
               Total Unique Items in Stock:{' '}
-              <strong className="theme-accent-text font-bold">{Object.keys(pantry).length}</strong>
+              <strong className="theme-accent-text font-bold">{Object.keys(safePantry).length}</strong>
             </span>
             <span className="text-[11px] text-[#D5E2DC]/80">
               Only pantry items with quantity &gt; 0 are counted.

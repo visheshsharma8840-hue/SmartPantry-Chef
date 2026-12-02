@@ -62,7 +62,7 @@ export default function DashboardView({
       const res = await logWeight({ weight_kg: cleanWeight, notes: newNotes });
       setNewWeight('');
       setNewNotes('');
-      if (res.adjustment) {
+      if (res?.adjustment) {
         setStallAlert(res.adjustment);
       } else {
         setStallAlert(null);

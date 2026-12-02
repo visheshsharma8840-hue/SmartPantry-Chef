@@ -44,6 +44,8 @@ export default function MealPlanView({
   const [isSyncing, setIsSyncing] = useState(false);
   const [editingFoodId, setEditingFoodId] = useState(null);
   const [editPriceInput, setEditPriceInput] = useState('');
+  const [actionError, setActionError] = useState(null);
+  const [updatingSlot, setUpdatingSlot] = useState(null);
 
   useEffect(() => {
     loadPriceStatus();
@@ -104,7 +106,10 @@ export default function MealPlanView({
     }
   };
 
-  if (!mealPlan || mealPlan.length === 0) {
+  const safeMealPlan = Array.isArray(mealPlan) ? mealPlan : [];
+  const safeFoods = Array.isArray(foods) ? foods : [];
+
+  if (safeMealPlan.length === 0) {
     return (
       <div className="relative z-10 max-w-5xl mx-auto py-16 text-center text-[#D5E2DC]">
         <p>No meal plan generated yet. Complete the onboarding wizard first.</p>
@@ -112,65 +117,88 @@ export default function MealPlanView({
     );
   }
 
-  const currentDay = mealPlan.find((d) => d.day_index === selectedDayIndex) || mealPlan[0];
+  const currentDay = safeMealPlan.find((d) => d.day_index === selectedDayIndex) || safeMealPlan[0];
+  const dayMeals = Array.isArray(currentDay?.meals) ? currentDay.meals : [];
   const isSufficient = sufficiency?.is_sufficient;
   const shortfalls = sufficiency?.shortfalls || {};
   const minGapCost = minimumGap?.min_gap_cost_inr || 0;
-  const minShoppingList = minimumGap?.itemized_shopping_list || [];
-  const extraShoppingList = extraBudget?.extra_shopping_list || [];
-  const unlockedDishes = extraBudget?.unlocked_dishes || [];
+  const minShoppingList = Array.isArray(minimumGap?.itemized_shopping_list) ? minimumGap.itemized_shopping_list : [];
+  const extraShoppingList = Array.isArray(extraBudget?.extra_shopping_list) ? extraBudget.extra_shopping_list : [];
+  const unlockedDishes = Array.isArray(extraBudget?.unlocked_dishes) ? extraBudget.unlocked_dishes : [];
 
   const handleSliderCommit = (val) => {
     setSliderVal(val);
-    onExtraBudgetChange(val);
+    if (onExtraBudgetChange) onExtraBudgetChange(val);
   };
 
   const handleSwapSelect = async (newDishId, slot) => {
+    if (!newDishId || updatingSlot) return;
+    setActionError(null);
+    setUpdatingSlot(slot);
     try {
       const res = await swapDish({
-        day_index: selectedDayIndex,
+        day_index: currentDay?.day_index ?? selectedDayIndex,
         slot: slot,
         new_dish_id: newDishId,
         serving_multiplier: 1.0,
-        day_meals: currentDay.meals,
-        target_calories: targetCalories,
-        target_protein: targetProtein,
+        day_meals: dayMeals,
+        target_calories: Math.round(Number(targetCalories) || 2000),
+        target_protein: Number(targetProtein) || 100,
       });
 
-      setMealPlan((prev) =>
-        prev.map((d) =>
-          d.day_index === selectedDayIndex
+      if (!res || !Array.isArray(res.meals) || !res.summary) {
+        throw new Error('Unexpected response while swapping dish.');
+      }
+
+      setMealPlan((prev) => {
+        const list = Array.isArray(prev) ? prev : safeMealPlan;
+        return list.map((d) =>
+          d.day_index === (currentDay?.day_index ?? selectedDayIndex)
             ? { ...d, meals: res.meals, summary: res.summary }
             : d
-        )
-      );
+        );
+      });
       setActiveSwapSlot(null);
     } catch (err) {
       console.error(err);
+      setActionError(err?.message || 'Could not swap dish right now. Please try again.');
+    } finally {
+      setUpdatingSlot(null);
     }
   };
 
   const handleMultiplierChange = async (meal, mult) => {
+    if (!meal?.dish_id || updatingSlot) return;
+    setActionError(null);
+    setUpdatingSlot(meal.slot);
     try {
       const res = await swapDish({
-        day_index: selectedDayIndex,
+        day_index: currentDay?.day_index ?? selectedDayIndex,
         slot: meal.slot,
         new_dish_id: meal.dish_id,
         serving_multiplier: mult,
-        day_meals: currentDay.meals,
-        target_calories: targetCalories,
-        target_protein: targetProtein,
+        day_meals: dayMeals,
+        target_calories: Math.round(Number(targetCalories) || 2000),
+        target_protein: Number(targetProtein) || 100,
       });
 
-      setMealPlan((prev) =>
-        prev.map((d) =>
-          d.day_index === selectedDayIndex
+      if (!res || !Array.isArray(res.meals) || !res.summary) {
+        throw new Error('Unexpected response while scaling serving size.');
+      }
+
+      setMealPlan((prev) => {
+        const list = Array.isArray(prev) ? prev : safeMealPlan;
+        return list.map((d) =>
+          d.day_index === (currentDay?.day_index ?? selectedDayIndex)
             ? { ...d, meals: res.meals, summary: res.summary }
             : d
-        )
-      );
+        );
+      });
     } catch (err) {
       console.error(err);
+      setActionError(err?.message || 'Could not scale portion right now. Please try again.');
+    } finally {
+      setUpdatingSlot(null);
     }
   };
 
@@ -576,11 +604,25 @@ export default function MealPlanView({
 
       {/* 7-DAY MEAL TIMETABLE */}
       <div className="space-y-6">
+        {actionError && (
+          <div className="p-3.5 rounded-2xl bg-rose-950/80 border border-rose-400/40 text-rose-200 text-xs flex items-center justify-between gap-3">
+            <span>⚠️ {actionError}</span>
+            <button
+              type="button"
+              onClick={() => setActionError(null)}
+              className="font-bold text-rose-300 hover:text-white px-2"
+            >
+              ✕
+            </button>
+          </div>
+        )}
+
         <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none">
-          {mealPlan.map((d) => {
-            const isSelected = d.day_index === selectedDayIndex;
+          {safeMealPlan.map((d) => {
+            const isSelected = d.day_index === (currentDay?.day_index ?? selectedDayIndex);
             return (
               <button
+                type="button"
                 key={d.day_index}
                 onClick={() => setSelectedDayIndex(d.day_index)}
                 className={`px-4 py-3 rounded-2xl text-xs font-bold transition-all whitespace-nowrap flex flex-col items-center min-w-[105px] ${
@@ -636,7 +678,7 @@ export default function MealPlanView({
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-          {currentDay.meals.map((meal) => {
+          {dayMeals.map((meal) => {
             const isCooked = !!cookedMeals[meal.meal_id];
             const isRecipeOpen = expandedRecipeId === meal.meal_id;
             const isSwapOpen = activeSwapSlot === meal.slot;
@@ -676,9 +718,11 @@ export default function MealPlanView({
                       {[0.75, 1.0, 1.25, 1.5].map((m) => (
                         <button
                           key={m}
+                          type="button"
+                          disabled={updatingSlot === meal.slot}
                           onClick={() => handleMultiplierChange(meal, m)}
-                          className={`px-2 py-0.5 rounded-lg text-[10px] font-bold font-mono-num transition-all ${
-                            meal.serving_multiplier === m
+                          className={`px-2 py-0.5 rounded-lg text-[10px] font-bold font-mono-num transition-all disabled:opacity-50 ${
+                            Number(meal.serving_multiplier || 1.0) === m
                               ? 'theme-accent-bg'
                               : 'text-[#D5E2DC] hover:text-[#F3F7F5]'
                           }`}
@@ -705,10 +749,10 @@ export default function MealPlanView({
                       Exact Measured Ingredients:
                     </span>
                     <div className="flex flex-wrap gap-1.5">
-                      {meal.ingredients.map((ing) => {
-                        const food = foods.find((f) => f.id === ing.food_id);
+                      {(meal.ingredients || []).map((ing) => {
+                        const food = safeFoods.find((f) => f.id === ing.food_id);
                         const scaledAmt =
-                          Math.round(ing.amount * (meal.serving_multiplier || 1.0) * 10) / 10;
+                          Math.round((Number(ing.amount) || 0) * (Number(meal.serving_multiplier) || 1.0) * 10) / 10;
                         const unit = food?.unit || 'g';
                         return (
                           <span
@@ -802,12 +846,12 @@ export default function MealPlanView({
                       </div>
                       {meal.swap_options && meal.swap_options.length > 0 ? (
                         <div className="space-y-2">
-                          {meal.swap_options.map((alt) => {
-                            const altId = typeof alt === 'string' ? alt : alt.id;
+                          {meal.swap_options.map((alt, altIdx) => {
+                            const altId = typeof alt === 'string' ? alt : alt?.id || `alt-${altIdx}`;
                             const altName =
                               typeof alt === 'string'
                                 ? alt.replace(/_/g, ' ')
-                                : alt.name || alt.id.replace(/_/g, ' ');
+                                : alt?.name || String(alt?.id || 'Dish').replace(/_/g, ' ');
                             const altVideoUrl =
                               typeof alt === 'object' && alt.video_recipe_url
                                 ? alt.video_recipe_url
@@ -913,7 +957,7 @@ export default function MealPlanView({
                         Step-by-Step Cooking Instructions:
                       </span>
                       <ol className="space-y-2 text-xs text-[#D5E2DC]">
-                        {meal.recipe_steps.map((step, sIdx) => (
+                        {(meal.recipe_steps || []).map((step, sIdx) => (
                           <li key={sIdx} className="flex items-start gap-2.5">
                             <span className="flex-shrink-0 w-4 h-4 rounded-full theme-accent-badge font-bold text-[10px] flex items-center justify-center mt-0.5">
                               {sIdx + 1}

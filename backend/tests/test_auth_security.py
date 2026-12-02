@@ -517,3 +517,69 @@ def test_7_refresh_rotation_logout_revocation_and_rate_limiting():
     r_limited = client.post("/api/auth/login", json={"email": "rotate@example.com", "password": "WrongPassword9"})
     assert r_limited.status_code == 429
     assert "Retry-After" in r_limited.headers
+
+
+# ==============================================================================
+# TEST 8: Password-Only Subsequent Logins (No Repeated OTP), Token Version,
+#         Logout-All, Cookie Refresh & Security Headers
+# ==============================================================================
+
+def test_8_no_repeated_otp_jwt_token_version_cookie_and_headers():
+    # 1. Sign up & verify OTP ONCE
+    tokens = _create_verified_user("NoOtp User", "nootp@example.com", "SecurePass12")
+    access_1 = tokens["access_token"]
+    rt_1 = tokens["refresh_token"]
+
+    # 2. Subsequent logins require ONLY password + issue fresh JWT tokens (NO OTP!)
+    with patch("otp_service._send_via_console", side_effect=AssertionError("OTP must NOT be sent on verified login")):
+        r_login = client.post(
+            "/api/auth/login",
+            json={"email": "nootp@example.com", "password": "SecurePass12", "remember_me": True},
+        )
+    assert r_login.status_code == 200
+    login_data = r_login.json()
+    assert "access_token" in login_data
+    assert "refresh_token" in login_data
+    assert login_data["remember_me"] is True
+    assert "nf_refresh_token" in r_login.cookies
+    assert r_login.headers.get("X-Content-Type-Options") == "nosniff"
+    assert r_login.headers.get("X-Frame-Options") == "DENY"
+    assert r_login.headers.get("Cache-Control") == "no-store"
+
+    # 3. Active sessions endpoint works with access JWT
+    hdr_1 = {"Authorization": f"Bearer {access_1}"}
+    r_sess = client.get("/api/auth/sessions", headers=hdr_1)
+    assert r_sess.status_code == 200
+    assert r_sess.json()["active_sessions"] >= 2
+    assert r_sess.json()["email_verified"] is True
+
+    # 4. Logout-All bumps token_version -> immediately invalidates BOTH refresh tokens AND existing access JWT!
+    r_out_all = client.post("/api/auth/logout-all", headers=hdr_1)
+    assert r_out_all.status_code == 200
+
+    # Prior access_1 must now be rejected immediately with 401
+    r_stale_access = client.get("/api/auth/me", headers=hdr_1)
+    assert r_stale_access.status_code == 401
+
+    # Prior refresh tokens must also be rejected
+    r_stale_rt = client.post("/api/auth/refresh", json={"refresh_token": rt_1})
+    assert r_stale_rt.status_code == 401
+
+    # 5. Refresh token reuse detection revokes active session chain
+    reset_rate_limiter()
+    r_new_login = client.post(
+        "/api/auth/login",
+        json={"email": "nootp@example.com", "password": "SecurePass12"},
+    )
+    assert r_new_login.status_code == 200
+    fresh_rt = r_new_login.json()["refresh_token"]
+    r_rot = client.post("/api/auth/refresh", json={"refresh_token": fresh_rt})
+    assert r_rot.status_code == 200
+    active_rt_2 = r_rot.json()["refresh_token"]
+    active_access_2 = r_rot.json()["access_token"]
+
+    # Replay rotated fresh_rt -> 401 AND kills active_rt_2 + active_access_2!
+    r_replay = client.post("/api/auth/refresh", json={"refresh_token": fresh_rt})
+    assert r_replay.status_code == 401
+    assert client.post("/api/auth/refresh", json={"refresh_token": active_rt_2}).status_code == 401
+    assert client.get("/api/auth/me", headers={"Authorization": f"Bearer {active_access_2}"}).status_code == 401

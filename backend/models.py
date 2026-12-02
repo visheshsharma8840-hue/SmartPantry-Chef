@@ -34,6 +34,7 @@ class User(Base):
     email = Column(String, unique=True, nullable=False, index=True)
     password_hash = Column(String, nullable=False)
     is_verified = Column(Integer, nullable=False, default=0)
+    token_version = Column(Integer, nullable=False, default=1)
     created_at = Column(String, nullable=False, default=_now_iso)
 
 
@@ -56,6 +57,7 @@ class RefreshToken(Base):
     id = Column(String, primary_key=True, default=_uuid)  # jti
     user_id = Column(String, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
     token_hash = Column(String, nullable=False, index=True)
+    remember_me = Column(Integer, nullable=False, default=1)
     expires_at = Column(String, nullable=False)
     revoked = Column(Integer, nullable=False, default=0)
     created_at = Column(String, nullable=False, default=_now_iso)

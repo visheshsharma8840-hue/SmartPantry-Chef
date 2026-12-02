@@ -45,6 +45,7 @@ export default function AuthViews() {
   const [otp, setOtp] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [showNewPw, setShowNewPw] = useState(false);
+  const [rememberMe, setRememberMe] = useState(true);
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState(null);
@@ -81,12 +82,15 @@ export default function AuthViews() {
     setErrorMsg(null);
     setIsSubmitting(true);
     try {
-      await login({ email, password });
+      await login({ email, password, rememberMe });
     } catch (err) {
       if (err.code !== 'EMAIL_NOT_VERIFIED') {
         setErrorMsg(err.message || 'Sign in failed');
       } else {
         setOtp('');
+        if (err.data?.otp_sent) {
+          setCooldownSeconds(60);
+        }
       }
     } finally {
       setIsSubmitting(false);
@@ -124,7 +128,7 @@ export default function AuthViews() {
     setOtpShake(false);
     setIsSubmitting(true);
     try {
-      await verifyEmail({ email: pendingEmail || email, otp });
+      await verifyEmail({ email: pendingEmail || email, otp, rememberMe });
     } catch (err) {
       setOtpShake(true);
       setErrorMsg(err.message || 'Verification failed');
@@ -246,9 +250,14 @@ export default function AuthViews() {
         {authScreen === 'login' && (
           <form onSubmit={handleLoginSubmit} className="space-y-5">
             <div>
-              <h2 className="text-xl font-extrabold text-[#F3F7F5]">Welcome back</h2>
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <h2 className="text-xl font-extrabold text-[#F3F7F5]">Welcome back</h2>
+                <span className="text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full theme-accent-badge">
+                  Password Sign-In • No OTP
+                </span>
+              </div>
               <p className="text-xs text-[#D5E2DC] mt-1">
-                Sign in to access your isolated pantry, roadmap & workouts.
+                Sign in with your password. Email OTP is only asked once when creating your account.
               </p>
             </div>
 
@@ -310,13 +319,26 @@ export default function AuthViews() {
               </div>
             </div>
 
+            <label className="flex items-center justify-between gap-2 text-xs text-[#D5E2DC] cursor-pointer select-none px-1">
+              <span className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={rememberMe}
+                  onChange={(e) => setRememberMe(e.target.checked)}
+                  className="w-4 h-4 rounded accent-emerald-500 cursor-pointer"
+                />
+                <span>Keep me signed in (30 days)</span>
+              </span>
+              <span className="text-[10px] font-semibold theme-accent-text">JWT Session</span>
+            </label>
+
             <button
               type="submit"
               disabled={isSubmitting}
               className="w-full py-3.5 rounded-2xl theme-accent-bg font-extrabold text-sm flex items-center justify-center gap-2 disabled:opacity-50"
             >
               {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
-              <span>{isSubmitting ? 'Signing In...' : 'Sign In'}</span>
+              <span>{isSubmitting ? 'Signing In...' : 'Sign In with Password'}</span>
               {!isSubmitting && <ArrowRight className="w-4 h-4" />}
             </button>
 
@@ -471,6 +493,18 @@ export default function AuthViews() {
               hasError={otpShake}
               disabled={isSubmitting}
             />
+
+            <label className="flex items-center justify-between gap-2 text-xs text-[#D5E2DC] cursor-pointer select-none px-1">
+              <span className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={rememberMe}
+                  onChange={(e) => setRememberMe(e.target.checked)}
+                  className="w-4 h-4 rounded accent-emerald-500 cursor-pointer"
+                />
+                <span>Keep me signed in on this browser (30 days)</span>
+              </span>
+            </label>
 
             <button
               type="submit"

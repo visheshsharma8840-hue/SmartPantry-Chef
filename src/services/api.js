@@ -69,6 +69,14 @@ export function logoutAccount(refreshToken) {
   });
 }
 
+export function logoutAllSessions() {
+  return apiRequest('/auth/logout-all', { method: 'POST' });
+}
+
+export function fetchActiveSessions() {
+  return apiRequest('/auth/sessions');
+}
+
 export function forgotPasswordRequest(payload) {
   return apiRequest('/auth/forgot-password', { method: 'POST', body: payload, skipAuth: true });
 }

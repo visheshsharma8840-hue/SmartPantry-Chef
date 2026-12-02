@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Flame,
   Dumbbell,
@@ -8,9 +8,11 @@ import {
   AlertTriangle,
   LogOut,
   Palette,
+  ShieldCheck,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { usePhotoTheme } from '../context/PhotoThemeContext';
+import { fetchActiveSessions } from '../services/api';
 
 export default function Header({
   activeView,
@@ -19,8 +21,23 @@ export default function Header({
   sufficiency,
   minimumGap,
 }) {
-  const { user, logout } = useAuth();
+  const { user, logout, logoutAll } = useAuth();
   const { shufflePhoto, activePalette } = usePhotoTheme();
+  const [secOpen, setSecOpen] = useState(false);
+  const [sessionInfo, setSessionInfo] = useState(null);
+  const secRef = useRef(null);
+
+  useEffect(() => {
+    if (!secOpen) return;
+    fetchActiveSessions().then(setSessionInfo).catch(() => {});
+    const onDocClick = (e) => {
+      if (secRef.current && !secRef.current.contains(e.target)) {
+        setSecOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onDocClick);
+    return () => document.removeEventListener('mousedown', onDocClick);
+  }, [secOpen]);
 
   const views = [
     { id: 'wizard', label: '1. Biometrics & Pantry', icon: Dumbbell },
@@ -149,13 +166,54 @@ export default function Header({
                 <Palette className="w-4 h-4" />
               </button>
 
-              <div className="hidden sm:flex items-center gap-2 glass-subcard px-2.5 py-1.5 rounded-xl">
-                <div className="w-6 h-6 rounded-lg theme-accent-bg font-black text-[11px] flex items-center justify-center">
-                  {getInitials(user.name)}
-                </div>
-                <span className="text-xs font-semibold text-[#F3F7F5] max-w-[90px] truncate">
-                  {user.name}
-                </span>
+              <div className="relative" ref={secRef}>
+                <button
+                  type="button"
+                  onClick={() => setSecOpen((o) => !o)}
+                  title="JWT Session & Security Status"
+                  className="hidden sm:flex items-center gap-2 glass-subcard px-2.5 py-1.5 rounded-xl hover:theme-accent-border transition-all"
+                >
+                  <div className="w-6 h-6 rounded-lg theme-accent-bg font-black text-[11px] flex items-center justify-center">
+                    {getInitials(user.name)}
+                  </div>
+                  <span className="text-xs font-semibold text-[#F3F7F5] max-w-[90px] truncate">
+                    {user.name}
+                  </span>
+                  <ShieldCheck className="w-3.5 h-3.5 theme-accent-text shrink-0" />
+                </button>
+
+                {secOpen && (
+                  <div className="absolute right-0 mt-2 w-64 glass-card rounded-2xl p-3.5 space-y-2.5 z-50 border border-white/15 shadow-2xl text-xs">
+                    <div className="flex items-center justify-between border-b border-white/10 pb-2">
+                      <span className="font-bold text-[#F3F7F5] flex items-center gap-1.5">
+                        <ShieldCheck className="w-4 h-4 theme-accent-text" />
+                        JWT Session Active
+                      </span>
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full theme-accent-badge">
+                        HS256 + Cookie
+                      </span>
+                    </div>
+                    <div className="text-[11px] text-[#D5E2DC] space-y-1">
+                      <div className="truncate font-semibold text-[#F3F7F5]">{user.email}</div>
+                      <div>Email Verified: Yes (No OTP on sign-in)</div>
+                      {sessionInfo && (
+                        <div>
+                          Active Devices: <strong className="text-[#F3F7F5]">{sessionInfo.active_sessions}</strong>
+                        </div>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSecOpen(false);
+                        logoutAll();
+                      }}
+                      className="w-full py-2 px-3 rounded-xl bg-rose-950/70 hover:bg-rose-900/80 border border-rose-400/35 text-rose-200 font-bold text-[11px] transition-colors"
+                    >
+                      Revoke All Devices & Sign Out
+                    </button>
+                  </div>
+                )}
               </div>
 
               <button

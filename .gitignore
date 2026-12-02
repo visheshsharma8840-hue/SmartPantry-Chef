@@ -29,6 +29,7 @@ dist-ssr
 .env.*
 backend/.env
 backend/.env.*
+backend/.dev_jwt_secret
 !.env.example
 !backend/.env.example
 

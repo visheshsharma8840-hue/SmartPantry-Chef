@@ -54,7 +54,14 @@ const DEFAULT_PANTRY = {
 };
 
 function AuthenticatedWorkspace() {
-  const { user, isAuthenticated, isLoading: authLoading } = useAuth();
+  const {
+    user,
+    isAuthenticated,
+    isLoading: authLoading,
+    sessionError,
+    retrySessionBootstrap,
+    logout,
+  } = useAuth();
 
   const [activeView, setActiveView] = useState('wizard');
   const [wizardStep, setWizardStep] = useState(1);
@@ -241,8 +248,32 @@ function AuthenticatedWorkspace() {
             <Loader2 className="w-10 h-10 theme-accent-text animate-spin" />
             <h2 className="text-lg font-bold tracking-tight">Initializing NutriForge...</h2>
             <p className="text-xs text-[#D5E2DC]">
-              Verifying encrypted session & loading isolated workspace
+              Verifying encrypted JWT session & loading isolated workspace
             </p>
+          </div>
+        </div>
+      ) : sessionError && !isAuthenticated ? (
+        <div className="min-h-screen bg-[#0B0F0E] text-[#F3F7F5] relative flex flex-col items-center justify-center p-4">
+          <ContextualBackdrop />
+          <div className="relative z-10 max-w-md w-full glass-card rounded-3xl p-7 text-center space-y-4">
+            <h2 className="text-xl font-extrabold text-[#F3F7F5]">Reconnecting Session</h2>
+            <p className="text-xs text-[#D5E2DC] leading-relaxed">{sessionError}</p>
+            <div className="flex items-center justify-center gap-3 pt-2">
+              <button
+                type="button"
+                onClick={retrySessionBootstrap}
+                className="px-5 py-2.5 rounded-2xl theme-accent-bg font-extrabold text-xs"
+              >
+                Retry Connection
+              </button>
+              <button
+                type="button"
+                onClick={logout}
+                className="px-4 py-2.5 rounded-2xl glass-subcard text-xs font-bold text-[#D5E2DC] hover:text-white"
+              >
+                Sign Out
+              </button>
+            </div>
           </div>
         </div>
       ) : !isAuthenticated ? (

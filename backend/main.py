@@ -34,6 +34,11 @@ from auth import (
     issue_token_pair,
     decode_jwt_token,
     revoke_all_user_refresh_tokens,
+    invalidate_all_user_sessions,
+    clear_refresh_cookie,
+    REFRESH_COOKIE_NAME,
+    ACCESS_TOKEN_EXPIRE_MINUTES,
+    is_production,
     get_current_user,
 )
 from otp_service import issue_and_send_otp, verify_otp_code, _parse_iso
@@ -177,9 +182,17 @@ async def security_headers_middleware(request: Request, call_next):
     response: Response = await call_next(request)
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["X-Frame-Options"] = "DENY"
+    response.headers["X-XSS-Protection"] = "0"
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
+    response.headers["Cross-Origin-Opener-Policy"] = "same-origin"
+    if not request.url.path.startswith("/api/photos"):
+        response.headers["Content-Security-Policy"] = "default-src 'none'; frame-ancestors 'none'"
+    if is_production():
+        response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
     if request.url.path.startswith("/api/auth"):
         response.headers["Cache-Control"] = "no-store"
+        response.headers["Pragma"] = "no-cache"
     return response
 
 
@@ -217,6 +230,7 @@ class RegisterSchema(BaseModel):
 class VerifyEmailSchema(BaseModel):
     email: EmailStr
     otp: str = Field(..., min_length=6, max_length=6, pattern=r"^\d{6}$")
+    remember_me: bool = True
 
 
 class ResendOtpSchema(BaseModel):
@@ -227,10 +241,11 @@ class ResendOtpSchema(BaseModel):
 class LoginSchema(BaseModel):
     email: EmailStr
     password: str
+    remember_me: bool = True
 
 
 class RefreshTokenSchema(BaseModel):
-    refresh_token: str
+    refresh_token: Optional[str] = None
 
 
 class LogoutSchema(BaseModel):
@@ -417,9 +432,25 @@ async def register_user(req: RegisterSchema, db: Session = Depends(get_db)):
     norm_email = normalize_email(req.email)
     existing = db.query(models.User).filter(models.User.email == norm_email).first()
     if existing:
+        # If account was never verified yet and password matches, resume OTP verification smoothly
+        if existing.is_verified == 0 and verify_password(req.password, existing.password_hash):
+            existing.name = req.name
+            db.commit()
+            try:
+                await issue_and_send_otp(
+                    db, norm_email, purpose="verify_email", recipient_name=existing.name
+                )
+            except HTTPException as exc:
+                if exc.status_code != status.HTTP_429_TOO_MANY_REQUESTS:
+                    raise
+            return {
+                "message": "Verification code sent to your email",
+                "email": norm_email,
+                "requires_verification": True,
+            }
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail="An account with this email already exists.",
+            detail="An account with this email already exists. Please sign in with your password.",
         )
 
     pw_hash = hash_password(req.password)
@@ -428,6 +459,7 @@ async def register_user(req: RegisterSchema, db: Session = Depends(get_db)):
         email=norm_email,
         password_hash=pw_hash,
         is_verified=0,
+        token_version=1,
     )
     db.add(new_user)
     db.commit()
@@ -446,7 +478,7 @@ async def register_user(req: RegisterSchema, db: Session = Depends(get_db)):
     "/api/auth/verify-email",
     dependencies=[Depends(rate_limit_dep("verify_email", max_requests=5, window_seconds=600))],
 )
-def verify_email(req: VerifyEmailSchema, db: Session = Depends(get_db)):
+def verify_email(req: VerifyEmailSchema, response: Response, db: Session = Depends(get_db)):
     norm_email = normalize_email(req.email)
     verify_otp_code(db, norm_email, purpose="verify_email", otp=req.otp)
 
@@ -458,7 +490,7 @@ def verify_email(req: VerifyEmailSchema, db: Session = Depends(get_db)):
     db.commit()
     db.refresh(user)
 
-    return issue_token_pair(user, db)
+    return issue_token_pair(user, db, remember_me=req.remember_me, response=response)
 
 
 @app.post(
@@ -488,7 +520,7 @@ _DUMMY_HASH = hash_password("DummyCompareKey99")
     "/api/auth/login",
     dependencies=[Depends(rate_limit_dep("login", max_requests=10, window_seconds=60))],
 )
-def login_user(req: LoginSchema, db: Session = Depends(get_db)):
+async def login_user(req: LoginSchema, response: Response, db: Session = Depends(get_db)):
     norm_email = normalize_email(req.email)
     user = db.query(models.User).filter(models.User.email == norm_email).first()
 
@@ -506,20 +538,41 @@ def login_user(req: LoginSchema, db: Session = Depends(get_db)):
         )
 
     if user.is_verified != 1:
+        # Automatically dispatch a fresh one-time verification OTP if not rate-limited
+        otp_sent = False
+        try:
+            await issue_and_send_otp(db, norm_email, purpose="verify_email", recipient_name=user.name)
+            otp_sent = True
+        except HTTPException as exc:
+            if exc.status_code != status.HTTP_429_TOO_MANY_REQUESTS:
+                raise
         return JSONResponse(
             status_code=status.HTTP_403_FORBIDDEN,
-            content={"detail": "Email not verified", "code": "EMAIL_NOT_VERIFIED"},
+            content={
+                "detail": "Email not verified yet. Enter your 6-digit verification code to activate password sign-in.",
+                "code": "EMAIL_NOT_VERIFIED",
+                "otp_sent": otp_sent,
+            },
         )
 
-    return issue_token_pair(user, db)
+    return issue_token_pair(user, db, remember_me=req.remember_me, response=response)
 
 
 @app.post(
     "/api/auth/refresh",
     dependencies=[Depends(rate_limit_dep("refresh", max_requests=20, window_seconds=60))],
 )
-def refresh_session(req: RefreshTokenSchema, db: Session = Depends(get_db)):
-    payload = decode_jwt_token(req.refresh_token, expected_type="refresh")
+def refresh_session(
+    request: Request,
+    response: Response,
+    req: Optional[RefreshTokenSchema] = None,
+    db: Session = Depends(get_db),
+):
+    raw_rt = (req.refresh_token if req and req.refresh_token else None) or request.cookies.get(REFRESH_COOKIE_NAME)
+    if not raw_rt:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Refresh token required")
+
+    payload = decode_jwt_token(raw_rt, expected_type="refresh")
     user_id = str(payload["sub"])
     jti = payload.get("jti")
     if not jti:
@@ -530,40 +583,100 @@ def refresh_session(req: RefreshTokenSchema, db: Session = Depends(get_db)):
         .filter(
             models.RefreshToken.id == jti,
             models.RefreshToken.user_id == user_id,
-            models.RefreshToken.token_hash == hash_token(req.refresh_token),
+            models.RefreshToken.token_hash == hash_token(raw_rt),
         )
         .first()
     )
 
-    if not token_row or token_row.revoked == 1:
+    if not token_row:
+        clear_refresh_cookie(response)
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid refresh token")
+
+    user = db.query(models.User).filter(models.User.id == user_id).first()
+    if token_row.revoked == 1:
+        # Refresh token reuse detection: revoke active sessions for safety
+        if user:
+            invalidate_all_user_sessions(user, db)
+        clear_refresh_cookie(response)
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Refresh token has been revoked")
 
     now = datetime.now(timezone.utc)
     if _parse_iso(token_row.expires_at) <= now:
         token_row.revoked = 1
         db.commit()
+        clear_refresh_cookie(response)
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Refresh token expired")
 
-    user = db.query(models.User).filter(models.User.id == user_id).first()
     if not user or user.is_verified != 1:
+        clear_refresh_cookie(response)
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User account unavailable")
 
+    token_tv = payload.get("tv")
+    current_tv = int(getattr(user, "token_version", 1) or 1)
+    if token_tv is not None and int(token_tv) != current_tv:
+        clear_refresh_cookie(response)
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Session invalidated")
+
+    remember_flag = bool(getattr(token_row, "remember_me", 1))
     # Rotate refresh token: revoke old token immediately
     token_row.revoked = 1
     db.commit()
 
-    return issue_token_pair(user, db)
+    return issue_token_pair(user, db, remember_me=remember_flag, response=response)
 
 
 @app.post("/api/auth/logout")
-def logout_user(req: LogoutSchema, db: Session = Depends(get_db)):
-    if req.refresh_token:
-        t_hash = hash_token(req.refresh_token)
+def logout_user(
+    request: Request,
+    response: Response,
+    req: Optional[LogoutSchema] = None,
+    db: Session = Depends(get_db),
+):
+    raw_rt = (req.refresh_token if req and req.refresh_token else None) or request.cookies.get(REFRESH_COOKIE_NAME)
+    if raw_rt:
+        t_hash = hash_token(raw_rt)
         db.query(models.RefreshToken).filter(
             models.RefreshToken.token_hash == t_hash
         ).update({"revoked": 1})
         db.commit()
+    clear_refresh_cookie(response)
     return {"status": "logged_out"}
+
+
+@app.post("/api/auth/logout-all")
+def logout_all_sessions(
+    response: Response,
+    current_user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Revokes every refresh token and invalidates all active access JWTs across all devices."""
+    invalidate_all_user_sessions(current_user, db)
+    clear_refresh_cookie(response)
+    return {"status": "all_sessions_revoked"}
+
+
+@app.get("/api/auth/sessions")
+def get_active_sessions(
+    current_user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Returns active session count and JWT security metadata for the authenticated user."""
+    now = datetime.now(timezone.utc)
+    rows = (
+        db.query(models.RefreshToken)
+        .filter(
+            models.RefreshToken.user_id == current_user.id,
+            models.RefreshToken.revoked == 0,
+        )
+        .all()
+    )
+    active_count = sum(1 for r in rows if _parse_iso(r.expires_at) > now)
+    return {
+        "active_sessions": active_count,
+        "token_version": int(getattr(current_user, "token_version", 1) or 1),
+        "access_ttl_minutes": ACCESS_TOKEN_EXPIRE_MINUTES,
+        "email_verified": bool(current_user.is_verified),
+    }
 
 
 @app.post(
@@ -583,7 +696,7 @@ async def forgot_password(req: ForgotPasswordSchema, db: Session = Depends(get_d
 
 
 @app.post("/api/auth/reset-password")
-def reset_password(req: ResetPasswordSchema, db: Session = Depends(get_db)):
+def reset_password(req: ResetPasswordSchema, response: Response, db: Session = Depends(get_db)):
     norm_email = normalize_email(req.email)
     verify_otp_code(db, norm_email, purpose="reset_password", otp=req.otp)
 
@@ -595,8 +708,9 @@ def reset_password(req: ResetPasswordSchema, db: Session = Depends(get_db)):
     user.is_verified = 1
     db.commit()
 
-    # Revoke ALL active refresh tokens across all sessions/devices
-    revoke_all_user_refresh_tokens(user.id, db)
+    # Revoke ALL active refresh tokens AND invalidate ALL access JWTs across every device
+    invalidate_all_user_sessions(user, db)
+    clear_refresh_cookie(response)
 
     return {"message": "Password reset successfully. All prior sessions have been signed out."}
 
